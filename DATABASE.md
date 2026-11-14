@@ -1,31 +1,50 @@
-# قاعدة البيانات والبنية — مصدر الحقيقة الوحيد
+# قاعدة البيانات والاستضافة — مصدر الحقيقة الوحيد
 
-> هذا الملف مرجع لمنع الالتباس بين قواعد البيانات والحسابات. **كل شيء موحّد على إعداد واحد فقط.**
+> **آخر تحقق فعلي: ١٤ نوفمبر ٢٠٢٦** (اتصال مباشر بالموقع الحي والقاعدة).
+> إن تعارض أي ملف آخر في المستودع مع هذا الملف فهذا الملف هو الصحيح.
+> التفاصيل التشغيلية (الترقية التلقائية للمخطط، المسارات) في `ALMFRJE_INFRA.md`.
 
-## ✅ الإنتاج (المستخدَم فعلاً)
+## ✅ الإنتاج الفعلي (مُتحقَّق منه)
 
-| المكوّن | القيمة |
+| المكوّن | القيمة | كيف تُحقِّق |
+|---|---|---|
+| **الموقع** | `https://almfrje.alaoufi.me/` ← يحوّل إلى `/almfrje/` | — |
+| **الاستضافة** | **Cloudflare Workers** عبر OpenNext (`wrangler.jsonc`، اسم العامل `almfrje`) | ترويسة `server: cloudflare` |
+| **مستودع GitHub** | `alaoufi/Almfrje` فرع `main` — الدفع يُنشر تلقائياً | — |
+| **قاعدة البيانات** | Supabase — المشروع **`noupszhgfyqhfotokabj`** | `curl https://almfrje.alaoufi.me/almfrje-config` |
+| **مكانها في لوحة Supabase** | مبدّل المنظمات ← منظمة **«Almfrje»** ← مشروع **«almfrje»** | — |
+| **محرّر SQL** | `https://supabase.com/dashboard/project/noupszhgfyqhfotokabj/sql/new` | — |
+| **إصدار المخطط** | `schema_rev = 2026-09-05-1` (مطابق لـ `lib/almfrje-schema.ts`) | جدول `almfrje_settings` (مقروء بمفتاح anon) |
+| **النسخ اليومي** | GitHub Actions ‏`.github/workflows/almfrje-daily-backup.yml` (01:00 UTC) ← `/api/almfrje-backup` | تبويب Actions في GitHub |
+
+الكود يشير إلى نفس القاعدة في كل المواضع: `public/almfrje/config.js`،
+والقيمة الافتراضية في `next.config.mjs`، ومتغيّرات `wrangler.jsonc`، والموقع الحي.
+
+## 🔢 عدّ الأفراد
+جدول `almfrje_persons` محمي بـ RLS (يقرؤه المدير والمشرفون فقط)، فلا يمكن عدّه
+من خارج الموقع بالمفتاح العام. للعدّ الدقيق نفّذ في محرّر SQL أعلاه:
+```sql
+select count(*) from almfrje_persons;
+select id, name, created_at, created_by_name from almfrje_persons order by id desc limit 5;
+```
+آخر مضاف مؤكَّد عبر البحث العام (١٤ نوفمبر ٢٠٢٦): **فزاع** (id 3040) —
+فزاع بن اسامه بن محمد بن شامان بن الحميدي بن محمد بن سيف بن فراج.
+
+> ملاحظة: أرقام `id` لا تساوي العدد (فيها فجوات من الحذف والاستيراد السابق).
+
+## ❌ غير مستخدَم — لا تعمل عليه
+| العنصر | الحالة |
 |---|---|
-| **الموقع** | `https://alaoufi.me` |
-| **مشروع Vercel** | `alaoufi-me` (فريق `mo`، حساب `alaoufi`) |
-| **مستودع GitHub** | `alaoufi/Almfrje` (فرع `main` — نشر تلقائي) |
-| **قاعدة البيانات (Supabase)** | مشروع `vzlivdymyiaplnasplvg` — منطقة سنغافورة `ap-southeast-1`، تحت مؤسسة **`alaoufi.me`** |
-| **مفتاح anon العام** | `sb_publishable_I7PYbWwN-KxV78vc1WDmpA_fnCEslM1` |
+| مشروع Supabase `vzlivdymyiaplnasplvg` (منظمة «alaoufi.me»، سنغافورة) | نسخة قديمة مهجورة، **وغير قابل للوصول** إطلاقاً عند التحقق (١٤ نوفمبر ٢٠٢٦). أي SQL فيه لا يصل الإنتاج. |
+| Vercel | لا يوجد أي مشروع على حساب Vercel (فريق `mo`) — الموقع **ليس** على Vercel. `vercel.json` بقايا قديمة. |
+| Netlify | `netlify.toml` إعداد بديل غير مستخدم. |
+| مؤسسات Supabase أخرى (`ryza2030`, `Syanah`, …) | لا علاقة لها بهذا الموقع. |
 
-كل التطبيقات الثلاثة تتشارك **نفس القاعدة** (`vzlivdymyiaplnasplvg`)، بجداول معزولة ببادئات:
-- **المفارجة** (شجرة الأنساب) — جداول `almfrje_*` — تُخدَم على `/almfrje` (والرئيسية `/`).
-- **منصّة الاستشارات** — جداول بلا بادئة (`users`, `submissions`, …) — تُخدَم على `/legacy`.
+## ⚙️ متغيّرات البيئة (لوحة Cloudflare ← Workers ← `almfrje` ← Settings)
+- `ALMFRJE_SUPABASE_URL` / `ALMFRJE_SUPABASE_ANON_KEY` — عامة، موجودة في `wrangler.jsonc`.
+- `ALMFRJE_SERVICE_ROLE_KEY` (أو `SUPABASE_SERVICE_ROLE_KEY`) — **سرّي**، يُضبط في Cloudflare فقط.
+- `ALMFRJE_SUPABASE_PAT` — لترقية المخطط تلقائياً.
+- `CRON_SECRET` — يطابق سرّ GitHub `ALMFRJE_CRON_SECRET` للنسخ اليومي.
 
-## ⚙️ متغيّرات البيئة على مشروع Vercel `alaoufi-me`
-- `NEXT_PUBLIC_SUPABASE_URL` = `https://vzlivdymyiaplnasplvg.supabase.co`
-- `NEXT_PUBLIC_SUPABASE_ANON_KEY` = المفتاح العام أعلاه
-- `SUPABASE_SERVICE_ROLE_KEY` = (سرّي، للخادم)
-- `JWT_SECRET` = (لمنصّة الاستشارات)
-- `SUPABASE_PAT` = (اختياري — يُمكّن `/api/migrate` و`/api/almfrje-setup` من إنشاء/ترقية الجداول تلقائياً)
-
-ملف `public/almfrje/config.js` يشير إلى هذه القاعدة (احتياط؛ يُستبدَل من متغيّرات البيئة عبر `/api/almfrje-config`).
-
-## ❌ غير مستخدَم (يُفضّل حذفه لمنع اللبس)
-- مؤسسات/مشاريع Supabase الأخرى تحت حسابات مختلفة (مثل `ryza2030`, `Syanah`, `saud9495's Org` …) لا علاقة لها بهذا الموقع.
-
-> ⚠️ عند العمل على القاعدة من لوحة Supabase، تأكّد أنك في **مشروع «alaoufi» (`vzlivdymyiaplnasplvg`، سنغافورة) تحت مؤسسة `alaoufi.me`** — وفيه ~1507 شخص في `almfrje_persons`. هذا هو الوحيد الصحيح.
+مفتاح الخدمة (`service_role`) تجده عند الحاجة في: لوحة Supabase ← مشروع almfrje
+← Project Settings ← API Keys. لا تضعه في أي ملف داخل المستودع.
