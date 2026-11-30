@@ -191,15 +191,7 @@ function guessG(n,t){
   return t==='u'?'raw':t==='o'?'equip':'other';
 }
 
-function sample(){
-  var a=uid(),b=uid();
-  return {v:3,basis:'units',target:30,cur:'ر.س',
-    p:[{id:a,n:'منتج أ',q:600,pr:60,w:60},{id:b,n:'منتج ب',q:400,pr:45,w:40}],
-    c:[{id:uid(),n:'إيجار',a:5000,t:'m',l:12,to:'',g:'rent'},{id:uid(),n:'كهرباء',a:1200,t:'m',l:12,to:'',g:'util'},
-       {id:uid(),n:'رواتب',a:8000,t:'m',l:12,to:'',g:'sal'},{id:uid(),n:'رخصة',a:3000,t:'y',l:12,to:'',g:'fees'},
-       {id:uid(),n:'مكينة',a:24000,t:'o',l:36,to:a,g:'equip'},{id:uid(),n:'مواد خام',a:12,t:'u',l:12,to:a,g:'raw'},
-       {id:uid(),n:'تغليف',a:3,t:'u',l:12,to:b,g:'pack'}]};
-}
+function empty(){return {v:3,basis:'units',target:30,cur:'ر.س',p:[],c:[]}}
 function norm(d){
   if(!d||!Array.isArray(d.p)||!Array.isArray(d.c))return null;
   d.v=3;d.basis=BASIS[d.basis]?d.basis:'units';
@@ -210,7 +202,7 @@ function norm(d){
   return d;
 }
 var S;try{S=norm(JSON.parse(localStorage.getItem(KEY)))}catch(e){}
-if(!S)S=sample();
+if(!S)S=empty();
 var tab='p',LAST=null,OPEN={};
 function save(){try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){toast('تعذّر الحفظ في هذا المتصفح')}}
 // why: وصف التعديل. إن وُجد تُحفظ تكاليف الوحدة قبل التعديل للمقارنة.
@@ -423,6 +415,29 @@ function editP(id){
   };
 }
 
+// نص رسالة تأكيد تعديل تكلفة: ما الذي تغيّر وأثره على تكلفة وحدة كل منتج. null = لا تغيير.
+function costChanges(c,o){
+  var t0=function(x){return f0.format(Math.round(x))+' '+S.cur},t2=function(x){return f2.format(x)+' '+S.cur};
+  var amt=function(x){return x.t==='u'?t2(N(x.a))+' للوحدة':t0(N(x.a))};
+  var who=function(x){var pp=prod(x.to);return pp?pp.n:(x.t==='u'?'كل المنتجات':'مشتركة على الكل')};
+  var L=[];
+  if(c.n!==o.n)L.push('الاسم: '+c.n+' ← '+o.n);
+  if(c.t!==o.t)L.push('النوع: '+TYPES[c.t].n+' ← '+TYPES[o.t].n);
+  if(N(c.a)!==N(o.a)||c.t!==o.t)L.push('المبلغ: '+amt(c)+' ← '+amt(o));
+  if(o.t==='o'&&(c.t!=='o'||N(c.l)!==N(o.l)))L.push('العمر الافتراضي: '+(c.t==='o'?N(c.l)+' شهر ← ':'')+N(o.l)+' شهر');
+  if(c.g!==o.g)L.push('القسم: '+(SEC[c.g]||'—')+' ← '+SEC[o.g]);
+  if((prod(c.to)?c.to:'')!==o.to)L.push('تخص: '+who(c)+' ← '+who(o));
+  if(!L.length)return null;
+  var before=compute().rows,bak={},k;
+  for(k in o){bak[k]=c[k];c[k]=o[k]}
+  var after=compute().rows;
+  for(k in bak)c[k]=bak[k];
+  var E=[];
+  after.forEach(function(r,i){var a=before[i].uc,b=r.uc;if(a==null||b==null||Math.abs(b-a)<0.005)return;
+    E.push('• '+r.p.n+': '+t2(a)+' ← '+t2(b)+' ('+(b>a?'+':'−')+t2(Math.abs(b-a))+')')});
+  return 'تأكيد تعديل «'+c.n+'»؟\n\n'+L.join('\n')+(E.length?'\n\nأثره على تكلفة الوحدة:\n'+E.join('\n'):'\n\nلا يغيّر تكلفة وحدة أي منتج.');
+}
+
 function editC(id){
   var c=null;for(var i=0;i<S.c.length;i++)if(S.c[i].id===id)c=S.c[i];
   var isNew=!c;if(isNew)c={n:'',a:'',t:'m',l:12,to:'',g:''};
@@ -462,6 +477,7 @@ function editC(id){
     var a=N($('#fa').value);if(!(a>0))return err('أدخل مبلغاً أكبر من صفر');
     var l=Math.round(N($('#fl').value));if(d.t==='o'&&!(l>=1))return err('العمر الافتراضي شهر واحد على الأقل');
     var o={n:n,a:a,t:d.t,l:l>=1?l:12,to:d.to,g:d.g};
+    if(!isNew){var msg=costChanges(c,o);if(msg===null){closeSheet();return}if(!confirm(msg))return}
     if(isNew){o.id=uid();S.c.push(o)}else{for(var k in o)c[k]=o[k]}
     commit((isNew?'إضافة تكلفة «':'تعديل تكلفة «')+n+'»');closeSheet();toast('تم الحفظ');
   };
