@@ -20,7 +20,7 @@ const nextConfig = {
       // REST/Auth عبر نطاق الموقع نفسه، ويتحوّل إليه المتصفّح تلقائياً عند الحجب.
       { source: '/sbdb/:path*', destination: `${ALMFRJE_DB}/:path*` },
       // المساران /almfrje و/almfrji يبقيان عاملَين كـ alias لنفس التطبيق (توافق قديم).
-      // الجذر يُعالَج في app/page.tsx بدلاً من rewrite: ذلك يعمل على Cloudflare Workers
+      // الجذر يُعالَج في app/route.ts بدلاً من rewrite: ذلك يعمل على Cloudflare Workers
       // أيضاً، حيث لا يُطبَّق rewrite إلى ملف ثابت على الجذر بصورة موثوقة.
       { source: '/almfrji', destination: '/almfrje/index.html' },
       { source: '/almfrji/', destination: '/almfrje/index.html' },
@@ -36,7 +36,7 @@ const nextConfig = {
   },
   // حاسبة تكاليف المنتجات: /co تحوّل إلى /costs/ (ملف ثابت تخدمه طبقة الأصول مباشرة).
   // لا تستعمل rewrite إليها: على Cloudflare Workers لا تُخدَم الملفات الثابتة عبر rewrite فتظهر 404.
-  // جذر النطاق الفرعي co.alaoufi.me يُحوَّل في app/page.tsx.
+  // جذر النطاق الفرعي co.alaoufi.me يعرض الحاسبة مباشرة من app/route.ts.
   async redirects() {
     return [
       { source: '/co', destination: '/costs/', permanent: false },

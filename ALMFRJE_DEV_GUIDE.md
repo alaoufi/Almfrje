@@ -91,7 +91,7 @@ open-next.config.ts             # إعداد OpenNext
 ## 4) التوجيه والنشر
 
 ### التوجيه (`next.config.mjs`)
-- الجذر `/` → `app/page.tsx` يعيد التوجيه إلى `/almfrje/`.
+- الجذر `/` → `app/route.ts` يعيد التوجيه إلى `/almfrje/`، وعلى `co.alaoufi.me` يعرض حاسبة التكاليف (`public/costs/index.html`) مباشرة.
 - `/almfrje`, `/almfrje/`, `/almfrji`, `/almfrji/` → تُخدَم `public/almfrje/index.html`.
 - `/almfrje/:path*` → أصول ثابتة مع ترويسة `revalidate` (تحديثٌ متكرّر مضبوط).
 - ترويسات الأمان تُطبَّق على كل المسارات؛ و`no-cache` على `index.html` والـ API.
