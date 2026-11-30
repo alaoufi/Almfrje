@@ -27,9 +27,14 @@ button{font:inherit;color:inherit;cursor:pointer}
 .kv{font-size:20px;font-weight:600;margin-top:2px;font-variant-numeric:tabular-nums;white-space:nowrap}
 .cur{font-size:.68em;font-weight:400;color:var(--mu)}
 .ok{color:var(--ok)}.bad{color:var(--bad)}
-.tabs{position:sticky;top:0;z-index:5;display:grid;grid-template-columns:repeat(3,1fr);gap:6px;background:var(--bg);padding:6px 0 12px}
+.tabs{position:sticky;top:0;z-index:5;display:grid;grid-template-columns:40px repeat(3,1fr) 40px;gap:5px;background:var(--bg);padding:6px 0 12px}
 .tabs button{border:1px solid var(--bd);background:var(--card);border-radius:10px;height:44px;font-size:14px;font-weight:500}
 .tabs button.on{background:var(--ac);border-color:var(--ac);color:var(--on)}
+.tabs .ic{display:flex;align-items:center;justify-content:center;padding:0;color:var(--ac)}
+.tabs .ic:disabled{opacity:.35;cursor:default}
+.tabs .ic svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.tabs button{white-space:nowrap;padding:0 4px}
+@media(max-width:400px){.tabs button{font-size:13px}.tabs b{font-size:11px}}
 .tabs b{font-weight:400;font-size:12px;opacity:.8}
 .tab{display:none}.tab.on{display:block}
 .add{width:100%;height:48px;border:1.5px dashed var(--ac);background:var(--card);color:var(--ac);border-radius:12px;font-weight:600;margin-bottom:12px}
@@ -136,9 +141,11 @@ input:focus{outline:2px solid var(--ac);outline-offset:-1px;background:var(--car
   <section class="kpis" id="kpis"></section>
   <section class="yr" id="yr"></section>
   <nav class="tabs" id="tabs">
+    <button class="ic" data-act="back" id="bk" aria-label="رجوع" title="رجوع"><svg viewBox="0 0 24 24"><path d="M5 12h14M13 6l6 6-6 6"/></svg></button>
     <button data-tab="p">المنتجات <b id="np"></b></button>
     <button data-tab="c">التكاليف <b id="nc"></b></button>
     <button data-tab="r">النتائج</button>
+    <button class="ic" data-act="home" aria-label="الرئيسية" title="الرئيسية"><svg viewBox="0 0 24 24"><path d="M3 11l9-8 9 8"/><path d="M5 10v10h5v-6h4v6h5V10"/></svg></button>
   </nav>
   <main>
     <section id="tab-p" class="tab"></section>
@@ -376,17 +383,51 @@ function renderR(R){
 function renderTabs(){
   [].forEach.call(document.querySelectorAll('#tabs button'),function(b){b.classList.toggle('on',b.dataset.tab===tab)});
   ['p','c','r'].forEach(function(t){$('#tab-'+t).classList.toggle('on',t===tab)});
+  $('#bk').disabled=D()===0&&tab==='p';
   $('#np').textContent=S.p.length?'('+S.p.length+')':'';
   $('#nc').textContent=S.c.length?'('+S.c.length+')':'';
 }
 function renderAll(){var R=compute();LAST=R;renderKpis(R);renderP();renderC();renderR(R);renderTabs()}
 
 function toast(m){var t=$('#toast');t.textContent=m;t.classList.add('on');clearTimeout(t._h);t._h=setTimeout(function(){t.classList.remove('on')},1600)}
-function openSheet(html){$('#sheet').innerHTML=html;$('#ov').classList.add('on');document.body.style.overflow='hidden'}
-function closeSheet(){$('#ov').classList.remove('on');document.body.style.overflow=''}
+function D(){return (history.state&&history.state.d)||0}
+function push(st){st.d=D()+1;try{history.pushState(st,'')}catch(e){}}
+function hideSheet(){$('#ov').classList.remove('on');document.body.style.overflow=''}
+function openSheet(html){$('#sheet').innerHTML=html;$('#ov').classList.add('on');document.body.style.overflow='hidden';if(!(history.state&&history.state.sheet))push({tab:tab,sheet:1})}
+function closeSheet(){if(!$('#ov').classList.contains('on'))return;hideSheet();if(history.state&&history.state.sheet)history.back()}
+function go(t){if(t===tab)return;tab=t;push({tab:t});renderTabs();var n=$('#tabs');if(n.getBoundingClientRect().top<=0)window.scrollTo(0,n.offsetTop)}
+function goHome(){if(tab!=='p'){tab='p';push({tab:'p'});renderTabs()}window.scrollTo({top:0,behavior:'smooth'})}
+function goBack(){if(D()>0)history.back();else goHome()}
+window.addEventListener('popstate',function(e){var st=e.state||{};if(!st.sheet)hideSheet();tab=st.tab||'p';renderTabs()});
 function fld(l,i,id){return '<label class="fld"'+(id?' id="'+id+'"':'')+'><span>'+l+'</span>'+i+'</label>'}
 function err(m){var e=$('#er');if(e)e.textContent=m}
 function acts(isNew){return '<div class="err" id="er"></div><div class="acts"><button class="pri" id="sv">حفظ</button>'+(isNew?'':'<button class="dng" id="dl">حذف</button>')+'<button id="cx">إلغاء</button></div>'}
+
+// نص تأكيد تعديل منتج: ما تغيّر وأثره على تكلفة الوحدة لكل المنتجات (الحصص تتغير بتغيّره). null = لا تغيير.
+function prodChanges(p,o){
+  var t2=function(x){return f2.format(x)+' '+S.cur};
+  var L=[];
+  if(p.n!==o.n)L.push('الاسم: '+p.n+' ← '+o.n);
+  if(N(p.q)!==o.q)L.push('الوحدات الشهرية: '+f0.format(N(p.q))+' ← '+f0.format(o.q));
+  if(N(p.pr)!==o.pr)L.push('سعر البيع: '+t2(N(p.pr))+' ← '+t2(o.pr));
+  if(S.basis==='manual'&&N(p.w)!==o.w)L.push('النسبة من المشتركة: '+f1.format(N(p.w))+'% ← '+f1.format(o.w)+'%');
+  if(!L.length)return null;
+  return 'تأكيد تعديل «'+p.n+'»؟\n\n'+L.join('\n')+impact(p,o);
+}
+// يطبّق التعديل مؤقتاً ويقارن تكلفة الوحدة قبل وبعد، ثم يعيد القيم كما كانت
+function impact(x,o){
+  var t2=function(v){return f2.format(v)+' '+S.cur};
+  var before=compute().rows,bak={},k;
+  for(k in o){bak[k]=x[k];x[k]=o[k]}
+  var after=compute().rows;
+  for(k in bak)x[k]=bak[k];
+  var E=[];
+  after.forEach(function(r,i){var a=before[i].uc,b=r.uc;if(a==null&&b==null)return;
+    if(a==null||b==null){E.push('• '+before[i].p.n+': '+(a==null?'—':t2(a))+' ← '+(b==null?'—':t2(b)));return}
+    if(Math.abs(b-a)<0.005)return;
+    E.push('• '+before[i].p.n+': '+t2(a)+' ← '+t2(b)+' ('+(b>a?'+':'−')+t2(Math.abs(b-a))+')')});
+  return E.length?'\n\nأثره على تكلفة الوحدة:\n'+E.join('\n'):'\n\nلا يغيّر تكلفة وحدة أي منتج.';
+}
 
 function editP(id){
   var p=id?prod(id):null,isNew=!p;
@@ -405,6 +446,7 @@ function editP(id){
     var q=N($('#fq').value);if(q<0)return err('عدد الوحدات لا يكون سالباً');
     var pr=N($('#fp').value);if(pr<0)return err('السعر لا يكون سالباً');
     var w=$('#fw')?N($('#fw').value):N(p.w);
+    if(!isNew){var msg=prodChanges(p,{n:n,q:q,pr:pr,w:w});if(msg===null){closeSheet();return}if(!confirm(msg))return}
     if(isNew)S.p.push({id:uid(),n:n,q:q,pr:pr,w:w});else{p.n=n;p.q=q;p.pr=pr;p.w=w}
     commit((isNew?'إضافة منتج «':'تعديل منتج «')+n+'»');closeSheet();toast('تم الحفظ');
   };
@@ -428,14 +470,7 @@ function costChanges(c,o){
   if(c.g!==o.g)L.push('القسم: '+(SEC[c.g]||'—')+' ← '+SEC[o.g]);
   if((prod(c.to)?c.to:'')!==o.to)L.push('تخص: '+who(c)+' ← '+who(o));
   if(!L.length)return null;
-  var before=compute().rows,bak={},k;
-  for(k in o){bak[k]=c[k];c[k]=o[k]}
-  var after=compute().rows;
-  for(k in bak)c[k]=bak[k];
-  var E=[];
-  after.forEach(function(r,i){var a=before[i].uc,b=r.uc;if(a==null||b==null||Math.abs(b-a)<0.005)return;
-    E.push('• '+r.p.n+': '+t2(a)+' ← '+t2(b)+' ('+(b>a?'+':'−')+t2(Math.abs(b-a))+')')});
-  return 'تأكيد تعديل «'+c.n+'»؟\n\n'+L.join('\n')+(E.length?'\n\nأثره على تكلفة الوحدة:\n'+E.join('\n'):'\n\nلا يغيّر تكلفة وحدة أي منتج.');
+  return 'تأكيد تعديل «'+c.n+'»؟\n\n'+L.join('\n')+impact(c,o);
 }
 
 function editC(id){
@@ -524,9 +559,10 @@ document.addEventListener('click',function(e){
     if(a==='addP')editP();else if(a==='editP')editP(id);
     else if(a==='addC')editC();else if(a==='editC')editC(id);
     else if(a==='det'){OPEN[id]=!OPEN[id];renderR(LAST)}
-    else if(a==='settings')settings();return}
+    else if(a==='settings')settings();
+    else if(a==='back')goBack();else if(a==='home')goHome();return}
   var t=e.target.closest('#tabs [data-tab]');
-  if(t){tab=t.dataset.tab;renderTabs()}
+  if(t)go(t.dataset.tab)
 });
 $('#ov').addEventListener('click',function(e){if(e.target===this)closeSheet()});
 $('#sheet').addEventListener('input',function(){err('')});
@@ -536,6 +572,7 @@ $('#sheet').addEventListener('keydown',function(e){
   var i=ins.indexOf(e.target);if(i>-1&&i<ins.length-1)ins[i+1].focus();else{var s=$('#sv');if(s)s.click()}
 });
 document.addEventListener('keydown',function(e){if(e.key==='Escape')closeSheet()});
+try{history.replaceState({tab:'p',d:0},'')}catch(e){}
 renderAll();save();
 })();
 </script>
