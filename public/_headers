@@ -22,3 +22,7 @@
   Cache-Control: public, max-age=604800
 /almfrje/manifest.webmanifest
   Cache-Control: public, max-age=604800
+
+# حاسبة تكاليف المنتجات (co.alaoufi.me ← /costs/): بلا تخزين، لتظهر آخر نسخة دائماً.
+/costs/*
+  Cache-Control: no-store, no-cache, must-revalidate, max-age=0

@@ -14,13 +14,7 @@ const nextConfig = {
     ],
   },
   async rewrites() {
-    // النطاق الفرعي co.alaoufi.me: حاسبة التكاليف على الجذر مباشرة (قبل صفحة app/page.tsx).
-    // إن لم يُطبَّق هذا على Cloudflare Workers فصفحة الجذر تحوّل إلى /co احتياطاً.
-    const coHost = [{ type: 'host', value: 'co.alaoufi.me' }];
-    const beforeFiles = [
-      { source: '/', has: coHost, destination: '/costs/index.html' },
-    ];
-    const afterFiles = [
+    return [
       // وسيط قاعدة بيانات المفرجي: بعض الشبكات (خصوصاً على أجهزة الكمبيوتر) تحجب نطاق
       // Supabase مباشرةً فتظهر شاشة الدخول الخاطئة ويفشل كل شيء. هذا المسار يمرّر
       // REST/Auth عبر نطاق الموقع نفسه، ويتحوّل إليه المتصفّح تلقائياً عند الحجب.
@@ -38,11 +32,16 @@ const nextConfig = {
       // تطبيق الملاحظات (notes) — مشروعٌ مستقلّ يُخدم من /notes
       { source: '/notes', destination: '/notes/index.html' },
       { source: '/notes/', destination: '/notes/index.html' },
-      // حاسبة تكاليف المنتجات — تُخدم من /co (ملفها في /costs/)
-      { source: '/co', destination: '/costs/index.html' },
-      { source: '/co/', destination: '/costs/index.html' },
     ];
-    return { beforeFiles, afterFiles };
+  },
+  // حاسبة تكاليف المنتجات: /co تحوّل إلى /costs/ (ملف ثابت تخدمه طبقة الأصول مباشرة).
+  // لا تستعمل rewrite إليها: على Cloudflare Workers لا تُخدَم الملفات الثابتة عبر rewrite فتظهر 404.
+  // جذر النطاق الفرعي co.alaoufi.me يُحوَّل في app/page.tsx.
+  async redirects() {
+    return [
+      { source: '/co', destination: '/costs/', permanent: false },
+      { source: '/co/', destination: '/costs/', permanent: false },
+    ];
   },
   async headers() {
     const securityHeaders = [
