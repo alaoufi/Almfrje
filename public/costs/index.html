@@ -1,0 +1,220 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex,nofollow">
+<title>حاسبة تكاليف المنتجات</title>
+<style>
+:root{--bg:#f7f6f3;--card:#fff;--tx:#1f1f1d;--mu:#6b6a66;--bd:#e4e2dc;--ac:#185FA5;--ok:#3B6D11;--bad:#A32D2D;--soft:#efede7}
+@media (prefers-color-scheme:dark){:root{--bg:#161616;--card:#1f1f1f;--tx:#ececec;--mu:#9a9a96;--bd:#333;--ac:#85B7EB;--ok:#97C459;--bad:#F09595;--soft:#262626}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--tx);font-family:system-ui,-apple-system,"Segoe UI",Tahoma,sans-serif;font-size:15px;line-height:1.6}
+.wrap{max-width:760px;margin:0 auto;padding:16px 14px 60px}
+h1{font-size:22px;font-weight:500;margin:4px 0 2px}
+.sub{color:var(--mu);font-size:13px;margin:0 0 12px}
+h2{font-size:17px;font-weight:500;margin:22px 0 8px}
+.card{background:var(--card);border:1px solid var(--bd);border-radius:12px;padding:12px 14px}
+.row{display:grid;gap:8px;padding:10px 0;border-bottom:1px solid var(--bd)}
+.row:last-child{border-bottom:0}
+.lbl{display:block;font-size:12px;color:var(--mu);margin-bottom:2px}
+input,select{width:100%;min-width:0;height:38px;padding:0 10px;border:1px solid var(--bd);border-radius:8px;background:var(--card);color:var(--tx);font:inherit;font-size:14px}
+input:focus,select:focus{outline:2px solid var(--ac);outline-offset:-1px}
+button{height:38px;padding:0 14px;border:1px solid var(--bd);border-radius:8px;background:var(--card);color:var(--tx);font:inherit;font-size:14px;cursor:pointer}
+button:active{transform:scale(.98)}
+.del{width:38px;padding:0;color:var(--bad)}
+.bar{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}
+.g2{display:grid;grid-template-columns:1fr 1fr;gap:6px 12px;font-size:14px}
+.metric{background:var(--soft);border-radius:8px;padding:12px}
+.big{font-size:22px;font-weight:500}
+.ok{color:var(--ok)}.bad{color:var(--bad)}
+.note{font-size:12px;color:var(--mu)}
+.top{display:flex;justify-content:space-between;align-items:baseline;gap:8px}
+@media (min-width:620px){.res{display:grid;grid-template-columns:1fr 1fr;gap:12px}}
+@media (max-width:619px){.res>*+*{margin-top:12px}}
+</style>
+</head>
+<body>
+<div class="wrap">
+<h1>حاسبة تكاليف المنتجات</h1>
+<p class="sub">كل تكلفة تتحول لمبلغ شهري، والمشتركة توزّع على المنتجات، ثم تُقسم على الوحدات. البيانات محفوظة في هذا الجهاز فقط.</p>
+
+<h2>المنتجات</h2>
+<div class="card">
+  <div style="margin-bottom:6px">
+    <label class="lbl" for="basis">أساس توزيع التكاليف المشتركة</label>
+    <select id="basis">
+      <option value="units">حسب عدد الوحدات المنتجة</option>
+      <option value="manual">نسبة يدوية لكل منتج</option>
+    </select>
+  </div>
+  <div id="prods"></div>
+</div>
+<div class="bar"><button id="addP">+ منتج</button></div>
+
+<h2>التكاليف</h2>
+<div class="card"><div id="costs"></div></div>
+<div class="bar"><button id="addC">+ تكلفة</button></div>
+
+<h2>النتيجة الشهرية</h2>
+<div id="sum" class="metric" style="margin-bottom:12px"></div>
+<div id="res" class="res"></div>
+
+<h2>البيانات</h2>
+<div class="bar">
+  <button id="exp">تصدير نسخة احتياطية</button>
+  <button id="imp">استيراد نسخة</button>
+  <button id="csv">تصدير النتائج CSV</button>
+  <button id="reset" style="color:var(--bad)">مسح الكل</button>
+  <input type="file" id="file" accept=".json,application/json" style="display:none">
+</div>
+<p class="note" id="saved"></p>
+</div>
+
+<script>
+(function(){
+var KEY='costs-calc-v1';
+var T={o:'مرة واحدة',y:'سنوية',m:'شهرية',u:'مستهلكة (لكل وحدة)'};
+var uid=function(){return Math.random().toString(36).slice(2,9)};
+function sample(){
+  var a=uid(),b=uid();
+  return {basis:'units',p:[{id:a,n:'منتج أ',q:600,pr:60,w:60},{id:b,n:'منتج ب',q:400,pr:45,w:40}],
+  c:[{n:'إيجار',a:5000,t:'m',l:12,to:''},{n:'كهرباء',a:1200,t:'m',l:12,to:''},{n:'رواتب',a:8000,t:'m',l:12,to:''},
+     {n:'رخصة',a:3000,t:'y',l:12,to:''},{n:'مكينة',a:24000,t:'o',l:36,to:a},
+     {n:'مواد خام',a:12,t:'u',l:12,to:a},{n:'تغليف',a:3,t:'u',l:12,to:b}]};
+}
+var S;
+try{S=JSON.parse(localStorage.getItem(KEY))}catch(e){}
+if(!S||!S.p||!S.c)S=sample();
+
+var nf=new Intl.NumberFormat('ar-SA',{maximumFractionDigits:0});
+var nf2=new Intl.NumberFormat('ar-SA',{maximumFractionDigits:2});
+var num=function(v){v=parseFloat(v);return isFinite(v)?v:0};
+var esc=function(s){return String(s==null?'':s).replace(/[&<>"]/g,function(c){return{'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]})};
+var $=function(id){return document.getElementById(id)};
+
+function save(){
+  try{localStorage.setItem(KEY,JSON.stringify(S));$('saved').textContent='محفوظ في هذا الجهاز'}
+  catch(e){$('saved').textContent='تعذر الحفظ في هذا المتصفح'}
+}
+function monthly(c){return c.t==='o'?num(c.a)/Math.max(1,num(c.l)):c.t==='y'?num(c.a)/12:num(c.a)}
+
+function renderProds(){
+  var d=$('prods');d.innerHTML='';
+  var manual=S.basis==='manual';
+  S.p.forEach(function(p,i){
+    var r=document.createElement('div');r.className='row';
+    r.style.gridTemplateColumns=manual?'1.3fr 1fr 1fr 0.8fr 38px':'1.4fr 1fr 1fr 38px';
+    r.innerHTML='<div><span class="lbl">الاسم</span><input data-k="n" value="'+esc(p.n)+'"></div>'+
+      '<div><span class="lbl">وحدات/شهر</span><input data-k="q" type="number" inputmode="decimal" value="'+esc(p.q)+'"></div>'+
+      '<div><span class="lbl">سعر البيع</span><input data-k="pr" type="number" inputmode="decimal" value="'+esc(p.pr)+'"></div>'+
+      (manual?'<div><span class="lbl">النسبة %</span><input data-k="w" type="number" inputmode="decimal" value="'+esc(p.w)+'"></div>':'')+
+      '<div style="align-self:end"><button class="del" aria-label="حذف المنتج">✕</button></div>';
+    r.querySelectorAll('input').forEach(function(e){e.addEventListener('input',function(){
+      var k=e.dataset.k;p[k]=k==='n'?e.value:num(e.value);
+      if(k==='n')renderCosts();calc();save();
+    })});
+    r.querySelector('.del').onclick=function(){
+      if(!confirm('حذف «'+p.n+'»؟ التكاليف الخاصة به ستصبح مشتركة.'))return;
+      S.p.splice(i,1);S.c.forEach(function(c){if(c.to===p.id){c.to='';if(c.t==='u')c.to=S.p[0]?S.p[0].id:''}});
+      renderAll();
+    };
+    d.appendChild(r);
+  });
+  if(!S.p.length)d.innerHTML='<p class="note">أضف منتجاً للبدء.</p>';
+}
+
+function renderCosts(){
+  var d=$('costs');d.innerHTML='';
+  S.c.forEach(function(c,i){
+    var r=document.createElement('div');r.className='row';r.style.gridTemplateColumns='1fr 1fr 38px';
+    var opts=(c.t==='u'?'':'<option value="">مشتركة بين الكل</option>')+
+      S.p.map(function(p){return '<option value="'+p.id+'"'+(c.to===p.id?' selected':'')+'>'+esc(p.n)+'</option>'}).join('');
+    var amtLbl=c.t==='u'?'المبلغ لكل وحدة':c.t==='y'?'المبلغ السنوي':c.t==='o'?'المبلغ الكامل':'المبلغ الشهري';
+    var per=c.t==='u'?'':'<span class="note">≈ '+nf.format(monthly(c))+' شهرياً</span>';
+    r.innerHTML='<div><span class="lbl">البند</span><input data-k="n" value="'+esc(c.n)+'"></div>'+
+      '<div><span class="lbl">'+amtLbl+'</span><input data-k="a" type="number" inputmode="decimal" value="'+esc(c.a)+'"></div>'+
+      '<div style="align-self:end"><button class="del" aria-label="حذف التكلفة">✕</button></div>'+
+      '<div><span class="lbl">النوع</span><select data-k="t">'+Object.keys(T).map(function(k){return '<option value="'+k+'"'+(c.t===k?' selected':'')+'>'+T[k]+'</option>'}).join('')+'</select></div>'+
+      '<div><span class="lbl">تخص</span><select data-k="to">'+opts+'</select></div><div></div>'+
+      (c.t==='o'?'<div><span class="lbl">العمر الافتراضي بالأشهر</span><input data-k="l" type="number" inputmode="numeric" value="'+esc(c.l)+'"></div><div style="align-self:end">'+per+'</div><div></div>':
+       (per?'<div style="grid-column:1/3">'+per+'</div>':''));
+    r.querySelectorAll('input,select').forEach(function(e){
+      var h=function(){
+        var k=e.dataset.k;
+        if(k==='n'||k==='to'||k==='t')c[k]=e.value;else c[k]=num(e.value);
+        if(k==='t'){if(c.t==='o'&&!num(c.l))c.l=12;if(c.t==='u'&&!c.to&&S.p[0])c.to=S.p[0].id;renderCosts()}
+        else if(k==='a'||k==='l'){var n=r.querySelector('.note');if(n)n.textContent='≈ '+nf.format(monthly(c))+' شهرياً'}
+        calc();save();
+      };
+      e.addEventListener(e.tagName==='SELECT'?'change':'input',h);
+    });
+    r.querySelector('.del').onclick=function(){S.c.splice(i,1);renderCosts();calc();save()};
+    d.appendChild(r);
+  });
+  if(!S.c.length)d.innerHTML='<p class="note">أضف أول بند تكلفة.</p>';
+}
+
+var lastRows=[];
+function calc(){
+  var tq=S.p.reduce(function(s,p){return s+num(p.q)},0);
+  var tw=S.p.reduce(function(s,p){return s+num(p.w)},0);
+  var shared=0,sharedU=0;
+  S.c.forEach(function(c){if(!c.to){if(c.t==='u')sharedU+=num(c.a);else shared+=monthly(c)}});
+  var totAll=0,revAll=0;lastRows=[];
+  var html='';
+  S.p.forEach(function(p){
+    var q=num(p.q);
+    var sh=S.basis==='manual'?(tw?num(p.w)/tw:0):(tq?q/tq:0);
+    var fixed=0,unit=sharedU;
+    S.c.forEach(function(c){if(c.to===p.id){if(c.t==='u')unit+=num(c.a);else fixed+=monthly(c)}});
+    var alloc=shared*sh,cons=unit*q,tot=fixed+alloc+cons,per=q?tot/q:0,m=num(p.pr)-per,rev=num(p.pr)*q;
+    totAll+=tot;revAll+=rev;
+    lastRows.push([p.n,q,fixed,alloc,cons,tot,per,num(p.pr),m]);
+    html+='<div class="card"><div class="top"><span style="font-weight:500">'+esc(p.n)+'</span><span class="note">'+nf2.format(sh*100)+'% من المشتركة</span></div>'+
+      '<div class="g2" style="margin-top:8px"><span class="note">ثابتة خاصة به</span><span>'+nf.format(fixed)+'</span>'+
+      '<span class="note">حصته من المشتركة</span><span>'+nf.format(alloc)+'</span>'+
+      '<span class="note">مستهلكات</span><span>'+nf.format(cons)+'</span>'+
+      '<span class="note">الإجمالي الشهري</span><span>'+nf.format(tot)+'</span></div>'+
+      '<div class="top" style="margin-top:10px;padding-top:8px;border-top:1px solid var(--bd)">'+
+      '<span>تكلفة الوحدة <span class="big">'+nf2.format(per)+'</span></span>'+
+      '<span class="'+(m>=0?'ok':'bad')+'">'+(m>=0?'ربح':'خسارة')+' الوحدة '+nf2.format(Math.abs(m))+'</span></div>'+
+      (q?'':'<p class="note bad">أدخل عدد الوحدات لحساب تكلفة الوحدة.</p>')+'</div>';
+  });
+  if(S.basis==='manual'&&S.p.length&&Math.abs(tw-100)>0.01)
+    html='<p class="note" style="grid-column:1/-1">مجموع النسب '+nf2.format(tw)+'%، وسيتم توزيعها نسبياً.</p>'+html;
+  $('res').innerHTML=html;
+  var profit=revAll-totAll;
+  $('sum').innerHTML='<div class="g2"><span class="note">التكاليف المشتركة شهرياً</span><span>'+nf.format(shared)+'</span>'+
+    '<span class="note">إجمالي التكاليف شهرياً</span><span>'+nf.format(totAll)+'</span>'+
+    '<span class="note">إجمالي المبيعات المتوقعة</span><span>'+nf.format(revAll)+'</span>'+
+    '<span class="note">صافي الربح الشهري</span><span class="big '+(profit>=0?'ok':'bad')+'">'+nf.format(profit)+'</span></div>';
+}
+
+function renderAll(){$('basis').value=S.basis||'units';renderProds();renderCosts();calc();save()}
+
+$('basis').onchange=function(){S.basis=this.value;renderProds();calc();save()};
+$('addP').onclick=function(){S.p.push({id:uid(),n:'منتج جديد',q:100,pr:0,w:0});renderProds();renderCosts();calc();save()};
+$('addC').onclick=function(){S.c.push({n:'بند جديد',a:0,t:'m',l:12,to:''});renderCosts();calc();save()};
+function download(name,text,type){var a=document.createElement('a');a.href=URL.createObjectURL(new Blob([text],{type:type}));a.download=name;document.body.appendChild(a);a.click();setTimeout(function(){URL.revokeObjectURL(a.href);a.remove()},500)}
+var today=function(){return new Date().toISOString().slice(0,10)};
+$('exp').onclick=function(){download('costs-backup-'+today()+'.json',JSON.stringify(S,null,2),'application/json')};
+$('imp').onclick=function(){$('file').click()};
+$('file').onchange=function(){
+  var f=this.files[0];if(!f)return;var rd=new FileReader();
+  rd.onload=function(){try{var d=JSON.parse(rd.result);if(!d.p||!d.c)throw 0;S=d;renderAll();alert('تم الاستيراد')}catch(e){alert('الملف غير صالح')}};
+  rd.readAsText(f);this.value='';
+};
+$('csv').onclick=function(){
+  calc();
+  var h=['المنتج','وحدات/شهر','ثابتة خاصة','حصة المشتركة','مستهلكات','الإجمالي الشهري','تكلفة الوحدة','سعر البيع','ربح الوحدة'];
+  var lines=[h].concat(lastRows.map(function(r){return r.map(function(v,i){return i?(Math.round(v*100)/100):v})}));
+  var csv=lines.map(function(r){return r.map(function(v){v=String(v);return /[",\n]/.test(v)?'"'+v.replace(/"/g,'""')+'"':v}).join(',')}).join('\n');
+  download('costs-'+today()+'.csv','\uFEFF'+csv,'text/csv;charset=utf-8');
+};
+$('reset').onclick=function(){if(confirm('مسح كل البيانات والبدء من جديد؟')){S={basis:'units',p:[],c:[]};renderAll()}};
+renderAll();
+})();
+</script>
+</body>
+</html>
