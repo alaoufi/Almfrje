@@ -32,6 +32,9 @@ const nextConfig = {
       // تطبيق الملاحظات (notes) — مشروعٌ مستقلّ يُخدم من /notes
       { source: '/notes', destination: '/notes/index.html' },
       { source: '/notes/', destination: '/notes/index.html' },
+      // حاسبة تكاليف المنتجات — تُخدم من /co (ملفها في /costs/)
+      { source: '/co', destination: '/costs/index.html' },
+      { source: '/co/', destination: '/costs/index.html' },
     ];
   },
   async headers() {
@@ -74,6 +77,10 @@ const nextConfig = {
       // تطبيق الملاحظات (notes)
       { source: '/notes', headers: noCache },
       { source: '/notes/:path*', headers: noCache },
+      // حاسبة تكاليف المنتجات (costs) على /co
+      { source: '/co', headers: noCache },
+      { source: '/co/', headers: noCache },
+      { source: '/costs/:path*', headers: noCache },
       // الصفحة الرئيسية
       { source: '/', headers: noCache },
       // كل نقاط الـ API — يجب ألّا تُخزَّن أبداً (محتوى المستخدم)

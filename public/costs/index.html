@@ -77,7 +77,7 @@ input{width:100%;height:48px;border:1px solid var(--bd);border-radius:10px;backg
 input:focus{outline:2px solid var(--ac);outline-offset:-1px;background:var(--card)}
 .two{display:grid;grid-template-columns:1fr 1fr;gap:10px}
 .seg{display:grid;grid-template-columns:repeat(4,1fr);gap:4px;background:var(--bg);padding:4px;border-radius:12px}
-#bs{grid-template-columns:repeat(3,1fr)}
+#bs{grid-template-columns:1fr 1fr}
 .seg button{border:0;background:none;border-radius:9px;height:40px;font-size:13.5px}
 .seg button.on{background:var(--card);box-shadow:0 1px 3px rgba(0,0,0,.15);font-weight:600;color:var(--ac)}
 .hint{display:block;font-size:12px;color:var(--mu);margin-top:5px}
@@ -93,6 +93,36 @@ input:focus{outline:2px solid var(--ac);outline-offset:-1px;background:var(--car
 .dng{color:var(--bad)}
 .grid2{display:grid;grid-template-columns:1fr 1fr;gap:8px}
 .grid2 button{font-size:13px}
+.yr{background:var(--card);border:1px solid var(--bd);border-radius:14px;padding:10px 14px;margin:-2px 0 12px}
+.yr .kl{margin-bottom:4px}
+.yg{display:grid;grid-template-columns:1fr 1fr;gap:4px 14px}
+@media(min-width:640px){.yg{grid-template-columns:repeat(4,1fr)}}
+.yg div{font-size:12.5px;color:var(--mu)}
+.yg b{display:block;font-size:15px;font-weight:600;color:var(--tx);font-variant-numeric:tabular-nums;white-space:nowrap}
+.yg b.ok{color:var(--ok)}.yg b.bad{color:var(--bad)}
+.how h4{margin:0 0 6px;font-size:16px;font-weight:600}
+.how ol{margin:0 0 10px;padding:0 18px 0 0;font-size:13px;color:var(--mu)}
+.tb{display:grid;grid-template-columns:1fr auto auto;gap:0 14px;font-size:13.5px;border-top:1px solid var(--bd)}
+.tb>div{padding:7px 0;border-bottom:1px solid var(--bd);font-variant-numeric:tabular-nums;white-space:nowrap}
+.tb>div:nth-child(3n+1){white-space:normal;color:var(--mu)}
+.tb .th{font-size:12px;color:var(--mu)}
+.tb .tt{font-weight:600;color:var(--tx)!important}
+.fm{font-size:13px;color:var(--mu);margin-top:8px}
+.fm b{color:var(--tx);font-weight:500}
+.delta{font-size:12px;margin-top:2px;white-space:nowrap}
+.delta.up{color:var(--bad)}.delta.dn{color:var(--ok)}.delta.same{color:var(--mu)}
+.secs{margin-top:10px;background:var(--bg);border-radius:10px;padding:2px 12px}
+.secs .r{font-size:13.5px;padding:6px 0}
+.secs small{color:var(--mu)}
+.detb{width:100%;height:42px;margin-top:10px;border:1px solid var(--bd);background:var(--card);border-radius:10px;font-size:14px;color:var(--ac);font-weight:500}
+.det{margin-top:6px}
+.dg{display:flex;justify-content:space-between;gap:10px;font-size:12.5px;font-weight:600;color:var(--ac);margin:12px 0 2px;padding-bottom:4px;border-bottom:1px solid var(--bd)}
+.di{padding:8px 0;border-bottom:1px dashed var(--bd)}
+.di:last-child{border-bottom:0}
+.dh{display:flex;justify-content:space-between;gap:10px;font-size:14px}
+.dh span:last-child{font-variant-numeric:tabular-nums;white-space:nowrap}
+.dm{font-size:12.5px;color:var(--mu);margin-top:2px;line-height:1.8}
+.sec{font-size:11.5px;color:var(--mu);border:1px solid var(--bd);border-radius:99px;padding:0 8px;margin-inline-start:6px;font-weight:400}
 .toast{position:fixed;bottom:24px;left:50%;transform:translate(-50%,90px);opacity:0;background:var(--tx);color:var(--bg);padding:8px 18px;border-radius:99px;font-size:14px;transition:.25s;z-index:30}
 .toast.on{transform:translate(-50%,0);opacity:1}
 </style>
@@ -104,6 +134,7 @@ input:focus{outline:2px solid var(--ac);outline-offset:-1px;background:var(--car
     <button data-act="settings">الإعدادات</button>
   </header>
   <section class="kpis" id="kpis"></section>
+  <section class="yr" id="yr"></section>
   <nav class="tabs" id="tabs">
     <button data-tab="p">المنتجات <b id="np"></b></button>
     <button data-tab="c">التكاليف <b id="nc"></b></button>
@@ -125,8 +156,10 @@ var KEY='costs-calc-v1';
 var TYPES={m:{n:'شهرية',amt:'المبلغ الشهري'},y:{n:'سنوية',amt:'المبلغ السنوي'},o:{n:'مرة واحدة',amt:'المبلغ الكامل'},u:{n:'مستهلكة',amt:'التكلفة لكل وحدة'}};
 var HINT={m:'تتكرر كل شهر: إيجار، رواتب، كهرباء، إنترنت',y:'تُدفع مرة في السنة: رخصة، تأمين، اشتراك سنوي. تُقسم على 12',o:'تُدفع مرة واحدة: معدات، تجهيز، ديكور. تُقسم على عمرها الافتراضي',u:'تُصرف مع كل وحدة: مواد خام، تغليف، شحن'};
 var ORDER=['m','y','o','u'];
-var BASIS={units:'حسب الوحدات',revenue:'حسب المبيعات',manual:'نسب يدوية'};
-var BH={units:'المنتج الذي يُنتج وحدات أكثر يتحمل حصة أكبر من المشتركة',revenue:'المنتج الذي يحقق مبيعات أكبر يتحمل حصة أكبر من المشتركة',manual:'تحدد نسبة كل منتج بنفسك من شاشة تعديل المنتج'};
+var BASIS={units:'حسب الوحدات',time:'حسب وقت الإنتاج',revenue:'حسب المبيعات',manual:'نسب يدوية'};
+var BSHORT={units:'الوحدات',time:'وقت الإنتاج',revenue:'المبيعات',manual:'نسب يدوية'};
+var BH={units:'المنتج الذي يُنتج وحدات أكثر يتحمل حصة أكبر من المشتركة',time:'المنتج الذي يستهلك دقائق إنتاج أكثر (الوحدات × دقائق الوحدة) يتحمل حصة أكبر. أدخل دقائق كل منتج من شاشة تعديله',revenue:'المنتج الذي يحقق مبيعات أكبر يتحمل حصة أكبر من المشتركة',manual:'تحدد نسبة كل منتج بنفسك من شاشة تعديل المنتج'};
+var SEC={raw:'مواد خام',pack:'تغليف وشحن',rent:'إيجارات',sal:'رواتب وأجور',util:'كهرباء ومرافق',equip:'معدات وأصول',fees:'رسوم واشتراكات',mkt:'تسويق',other:'أخرى'};
 var uid=function(){return Math.random().toString(36).slice(2,9)};
 var $=function(s){return document.querySelector(s)};
 var f0=new Intl.NumberFormat('en-US',{maximumFractionDigits:0});
@@ -136,63 +169,88 @@ var f2=new Intl.NumberFormat('en-US',{minimumFractionDigits:2,maximumFractionDig
 function N(v){
   if(typeof v==='number')return isFinite(v)?v:0;
   v=String(v==null?'':v)
-    .replace(/[\u0660-\u0669]/g,function(d){return d.charCodeAt(0)-1632})
-    .replace(/[\u06F0-\u06F9]/g,function(d){return d.charCodeAt(0)-1776})
-    .replace(/\u066B/g,'.').replace(/[\u066C,\s]/g,'');
+    .replace(/[٠-٩]/g,function(d){return d.charCodeAt(0)-1632})
+    .replace(/[۰-۹]/g,function(d){return d.charCodeAt(0)-1776})
+    .replace(/٫/g,'.').replace(/[٬,\s]/g,'');
   var x=parseFloat(v);return isFinite(x)?x:0;
 }
 function esc(s){return String(s==null?'':s).replace(/[&<>"']/g,function(c){return{'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]})}
 function cur(){return '<span class="cur">'+esc(S.cur)+'</span>'}
 function m0(x){return f0.format(Math.round(x))+' '+cur()}
 function m2(x){return f2.format(x)+' '+cur()}
+function guessG(n,t){
+  n=String(n||'');
+  if(/مواد|خام|مكون|مكوّن/.test(n))return 'raw';
+  if(/تغليف|علب|كرتون|ملصق|شحن|توصيل/.test(n))return 'pack';
+  if(/إيجار|ايجار|أجار/.test(n))return 'rent';
+  if(/راتب|رواتب|أجور|اجور|أجر|عمال|عمّال|موظف/.test(n))return 'sal';
+  if(/كهرب|ماء|مياه|إنترنت|انترنت|غاز|اتصال|جوال/.test(n))return 'util';
+  if(/مكين|معدات|معدّات|آلة|الة|جهاز|أجهزة|ديكور|تجهيز|أثاث/.test(n))return 'equip';
+  if(/رخص|تأمين|اشتراك|رسوم|ضريب|زكاة|محاسب/.test(n))return 'fees';
+  if(/تسويق|إعلان|اعلان|دعاية/.test(n))return 'mkt';
+  return t==='u'?'raw':t==='o'?'equip':'other';
+}
 
 function sample(){
   var a=uid(),b=uid();
-  return {v:2,basis:'units',target:30,cur:'ر.س',
-    p:[{id:a,n:'منتج أ',q:600,pr:60,w:60},{id:b,n:'منتج ب',q:400,pr:45,w:40}],
-    c:[{id:uid(),n:'إيجار',a:5000,t:'m',l:12,to:''},{id:uid(),n:'كهرباء',a:1200,t:'m',l:12,to:''},
-       {id:uid(),n:'رواتب',a:8000,t:'m',l:12,to:''},{id:uid(),n:'رخصة',a:3000,t:'y',l:12,to:''},
-       {id:uid(),n:'مكينة',a:24000,t:'o',l:36,to:a},{id:uid(),n:'مواد خام',a:12,t:'u',l:12,to:a},
-       {id:uid(),n:'تغليف',a:3,t:'u',l:12,to:b}]};
+  return {v:3,basis:'units',target:30,cur:'ر.س',
+    p:[{id:a,n:'منتج أ',q:600,pr:60,w:60,m:5},{id:b,n:'منتج ب',q:400,pr:45,w:40,m:8}],
+    c:[{id:uid(),n:'إيجار',a:5000,t:'m',l:12,to:'',g:'rent'},{id:uid(),n:'كهرباء',a:1200,t:'m',l:12,to:'',g:'util'},
+       {id:uid(),n:'رواتب',a:8000,t:'m',l:12,to:'',g:'sal'},{id:uid(),n:'رخصة',a:3000,t:'y',l:12,to:'',g:'fees'},
+       {id:uid(),n:'مكينة',a:24000,t:'o',l:36,to:a,g:'equip'},{id:uid(),n:'مواد خام',a:12,t:'u',l:12,to:a,g:'raw'},
+       {id:uid(),n:'تغليف',a:3,t:'u',l:12,to:b,g:'pack'}]};
 }
 function norm(d){
   if(!d||!Array.isArray(d.p)||!Array.isArray(d.c))return null;
-  d.v=2;d.basis=BASIS[d.basis]?d.basis:'units';
+  d.v=3;d.basis=BASIS[d.basis]?d.basis:'units';
   d.target=d.target==null?30:Math.min(95,Math.max(0,N(d.target)));d.cur=d.cur||'ر.س';
-  d.p.forEach(function(p){p.id=p.id||uid();p.q=N(p.q);p.pr=N(p.pr);p.w=N(p.w)});
-  d.c.forEach(function(c){c.id=c.id||uid();if(!TYPES[c.t])c.t='m';c.a=N(c.a);c.l=Math.max(1,Math.round(N(c.l))||12);c.to=c.to||''});
+  d.p.forEach(function(p){p.id=p.id||uid();p.q=N(p.q);p.pr=N(p.pr);p.w=N(p.w);p.m=N(p.m)});
+  d.c.forEach(function(c){c.id=c.id||uid();if(!TYPES[c.t])c.t='m';c.a=N(c.a);c.l=Math.max(1,Math.round(N(c.l))||12);c.to=c.to||'';if(!SEC[c.g])c.g=guessG(c.n,c.t)});
+  if(d.prev&&(typeof d.prev!=='object'||typeof d.prev.uc!=='object'))d.prev=null;
   return d;
 }
 var S;try{S=norm(JSON.parse(localStorage.getItem(KEY)))}catch(e){}
 if(!S)S=sample();
-var tab='p';
+var tab='p',LAST=null,OPEN={};
 function save(){try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){toast('تعذّر الحفظ في هذا المتصفح')}}
-function commit(){save();renderAll()}
+// why: وصف التعديل. إن وُجد تُحفظ تكاليف الوحدة قبل التعديل للمقارنة.
+function commit(why){
+  if(why&&LAST){var uc={};LAST.rows.forEach(function(r){uc[r.p.id]=r.uc});S.prev={why:why,at:Date.now(),uc:uc}}
+  save();renderAll();
+}
 function monthly(c){return c.t==='o'?N(c.a)/Math.max(1,N(c.l)):c.t==='y'?N(c.a)/12:c.t==='m'?N(c.a):0}
 function prod(id){for(var i=0;i<S.p.length;i++)if(S.p[i].id===id)return S.p[i];return null}
+function bval(p){var q=N(p.q);return S.basis==='revenue'?q*N(p.pr):S.basis==='time'?q*N(p.m):S.basis==='manual'?N(p.w):q}
 
 function compute(){
-  var shared=0,sharedU=0;
-  S.c.forEach(function(c){if(!prod(c.to)){if(c.t==='u')sharedU+=N(c.a);else shared+=monthly(c)}});
-  var tq=0,tr=0,tw=0;
-  S.p.forEach(function(p){tq+=N(p.q);tr+=N(p.q)*N(p.pr);tw+=N(p.w)});
+  var F={priv:0,shared:0},tq=0,tr=0,tt=0,bt=0;
+  S.c.forEach(function(c){if(c.t!=='u'){if(prod(c.to))F.priv+=monthly(c);else F.shared+=monthly(c)}});
+  S.p.forEach(function(p){tq+=N(p.q);tr+=N(p.q)*N(p.pr);tt+=N(p.q)*N(p.m);bt+=bval(p)});
   var tgt=N(S.target);
   var rows=S.p.map(function(p){
-    var q=N(p.q),pr=N(p.pr),fixed=0,vu=sharedU;
-    S.c.forEach(function(c){if(c.to===p.id){if(c.t==='u')vu+=N(c.a);else fixed+=monthly(c)}});
-    var share=S.basis==='revenue'?(tr?q*pr/tr:0):S.basis==='manual'?(tw?N(p.w)/tw:0):(tq?q/tq:0);
-    var alloc=shared*share,cons=vu*q,fx=fixed+alloc,tot=fx+cons,rev=q*pr;
+    var q=N(p.q),pr=N(p.pr),share=bt?bval(p)/bt:0,fixed=0,alloc=0,cons=0,vu=0,items=[],secs={};
+    S.c.forEach(function(c){
+      var own=c.to===p.id,sh=!prod(c.to);if(!own&&!sh)return;
+      var mo;
+      if(c.t==='u'){mo=N(c.a)*q;cons+=mo;vu+=N(c.a)}
+      else if(own){mo=monthly(c);fixed+=mo}
+      else{mo=monthly(c)*share;alloc+=mo}
+      items.push({c:c,own:own,mo:mo,pu:q?mo/q:null});
+      secs[c.g]=(secs[c.g]||0)+mo;
+    });
+    var fx=fixed+alloc,tot=fx+cons,rev=q*pr;
     var uc=q?tot/q:null,pu=uc==null?null:pr-uc,mp=(pu!=null&&pr)?pu/pr*100:null;
     var be=pr>vu?fx/(pr-vu):null;
     var sp=uc!=null?uc/(1-tgt/100):null;
-    return {p:p,q:q,pr:pr,fixed:fixed,alloc:alloc,cons:cons,vu:vu,tot:tot,rev:rev,uc:uc,pu:pu,mp:mp,be:be,sp:sp,share:share,profit:rev-tot};
+    return {p:p,q:q,pr:pr,fixed:fixed,alloc:alloc,cons:cons,vu:vu,tot:tot,rev:rev,uc:uc,pu:pu,mp:mp,be:be,sp:sp,share:share,profit:rev-tot,items:items,secs:secs};
   });
-  var T={cost:0,rev:0,unalloc:0};
-  rows.forEach(function(r){T.cost+=r.tot;T.rev+=r.rev});
+  var T={cost:0,rev:0,cons:0,unalloc:0};
+  rows.forEach(function(r){T.cost+=r.tot;T.rev+=r.rev;T.cons+=r.cons});
   var sumShare=rows.reduce(function(s,r){return s+r.share},0);
-  T.unalloc=shared*(1-sumShare);if(Math.abs(T.unalloc)<0.005)T.unalloc=0;
+  T.unalloc=F.shared*(1-sumShare);if(Math.abs(T.unalloc)<0.005)T.unalloc=0;
   T.cost+=T.unalloc;T.profit=T.rev-T.cost;T.margin=T.rev?T.profit/T.rev*100:null;
-  return {rows:rows,T:T,shared:shared};
+  F.tot=F.priv+F.shared;
+  return {rows:rows,T:T,F:F,shared:F.shared,tq:tq,tr:tr,tt:tt,bt:bt};
 }
 
 function kpi(l,v,c){return '<div class="kpi"><div class="kl">'+l+'</div><div class="kv '+(c||'')+'">'+v+'</div></div>'}
@@ -201,12 +259,16 @@ function renderKpis(R){
   $('#kpis').innerHTML=kpi('التكاليف الشهرية',m0(T.cost))+kpi('المبيعات الشهرية',m0(T.rev))+
     kpi('صافي الربح',m0(T.profit),T.profit>=0?'ok':'bad')+
     kpi('هامش الربح',T.margin==null?'—':f1.format(T.margin)+'%',T.margin==null?'':(T.margin>=0?'ok':'bad'));
+  var y=function(l,v,c){return '<div>'+l+'<b class="'+(c||'')+'">'+m0(v*12)+'</b></div>'};
+  $('#yr').innerHTML='<div class="kl">الأرقام السنوية (×12 شهراً)</div><div class="yg">'+
+    y('التكاليف',T.cost)+y('المبيعات',T.rev)+y('صافي الربح',T.profit,T.profit>=0?'ok':'bad')+y('التكاليف الثابتة',R.F.tot)+'</div>';
 }
 function renderP(){
   var h='<button class="add" data-act="addP">+ إضافة منتج</button>';
   if(!S.p.length)h+='<div class="empty">أضف أول منتج، مع عدد الوحدات التي تنتجها شهرياً وسعر بيع الوحدة.</div>';
   else h+='<div class="list">'+S.p.map(function(p){
-    return '<button class="item" data-act="editP" data-id="'+p.id+'"><div class="in"><div class="nm">'+esc(p.n)+'</div><div class="sb">'+f0.format(N(p.q))+' وحدة/شهر · السعر '+m2(N(p.pr))+(S.basis==='manual'?' · النسبة '+f1.format(N(p.w))+'%':'')+'</div></div><span class="chev">‹</span></button>';
+    return '<button class="item" data-act="editP" data-id="'+p.id+'"><div class="in"><div class="nm">'+esc(p.n)+'</div><div class="sb">'+f0.format(N(p.q))+' وحدة/شهر · السعر '+m2(N(p.pr))+
+      (S.basis==='manual'?' · النسبة '+f1.format(N(p.w))+'%':'')+(S.basis==='time'?' · '+f1.format(N(p.m))+' دقيقة/وحدة':'')+'</div></div><span class="chev">‹</span></button>';
   }).join('')+'</div>';
   $('#tab-p').innerHTML=h;
 }
@@ -221,23 +283,93 @@ function renderC(){
       var pp=prod(c.to),who=pp?esc(pp.n):(t==='u'?'كل المنتجات':'مشتركة');
       var main=t==='u'?m2(N(c.a))+'<small> /وحدة</small>':m0(N(c.a));
       var s2=t==='o'?'على '+f0.format(Math.max(1,N(c.l)))+' شهر ≈ '+m0(monthly(c))+'/شهر':t==='y'?'≈ '+m0(monthly(c))+'/شهر':'';
-      h+='<button class="item" data-act="editC" data-id="'+c.id+'"><div class="in"><div class="nm">'+esc(c.n)+'</div><div class="sb">'+who+(s2?' · '+s2:'')+'</div></div><div class="amt">'+main+'</div></button>';
+      h+='<button class="item" data-act="editC" data-id="'+c.id+'"><div class="in"><div class="nm">'+esc(c.n)+'<span class="sec">'+SEC[c.g]+'</span></div><div class="sb">'+who+(s2?' · '+s2:'')+'</div></div><div class="amt">'+main+'</div></button>';
     });
     h+='</div>';
   });
   $('#tab-c').innerHTML=h;
 }
 function row(a,b){return '<div class="r"><span>'+a+'</span><span>'+b+'</span></div>'}
+function unitsTxt(q){return f0.format(q)+' وحدة'}
+// شرح نصيب المنتج من المشتركة
+function shareTxt(R,r){
+  var pc=f1.format(r.share*100)+'%';
+  if(S.basis==='revenue')return pc+' (مبيعاته '+m0(r.rev)+' من '+m0(R.tr)+')';
+  if(S.basis==='time')return pc+' ('+f0.format(r.q)+' وحدة × '+f1.format(N(r.p.m))+' د = '+f0.format(r.q*N(r.p.m))+' من '+f0.format(R.tt)+' دقيقة)';
+  if(S.basis==='manual')return pc+' (نسبة يدوية '+f1.format(N(r.p.w))+' من '+f1.format(R.bt)+')';
+  return pc+' ('+unitsTxt(r.q)+' من '+unitsTxt(R.tq)+')';
+}
+function methodTxt(R,r,it){
+  var c=it.c,a=N(c.a),q=r.q,s;
+  if(c.t==='u'){
+    s='مستهلكة: '+m2(a)+' لكل وحدة'+(it.own?'':' (على كل المنتجات)')+' × '+unitsTxt(q)+' = '+m0(it.mo)+' شهرياً';
+    return s;
+  }
+  var mo=monthly(c);
+  s=c.t==='m'?'شهرية '+m0(a):c.t==='y'?'سنوية '+m0(a)+' ÷ 12 = '+m0(mo)+' شهرياً':'مرة واحدة '+m0(a)+' ÷ '+f0.format(Math.max(1,N(c.l)))+' شهر = '+m0(mo)+' شهرياً';
+  if(it.own)s+=' · خاصة بهذا المنتج';
+  else s+=' · مشتركة × حصة المنتج '+shareTxt(R,r)+' = '+m0(it.mo);
+  s+=q?' ÷ '+unitsTxt(q)+' = '+m2(it.pu)+' للوحدة':' (لا وحدات لتقسيمها عليها)';
+  return s;
+}
+function deltaHtml(r){
+  var P=S.prev;if(!P||!P.uc)return '';
+  if(!Object.prototype.hasOwnProperty.call(P.uc,r.p.id))return '<div class="delta same">منتج جديد</div>';
+  var o=P.uc[r.p.id];if(o==null||r.uc==null)return '';
+  var d=r.uc-o;
+  if(Math.abs(d)<0.005)return '<div class="delta same">لم تتغير</div>';
+  return '<div class="delta '+(d>0?'up':'dn')+'">'+(d>0?'▲ زادت ':'▼ نقصت ')+m2(Math.abs(d))+(o?' ('+f1.format(Math.abs(d)/o*100)+'%)':'')+'</div><div class="delta same">كانت '+m2(o)+'</div>';
+}
+function rateHtml(R){
+  var sh=R.shared;
+  if(!sh)return 'لا توجد تكاليف مشتركة لتوزيعها';
+  if(!R.bt)return '<span class="bad">— (مجموع '+BSHORT[S.basis]+' صفر)</span>';
+  if(S.basis==='units')return m0(sh)+' ÷ '+unitsTxt(R.tq)+' = <b>'+m2(sh/R.tq)+' لكل وحدة</b>';
+  if(S.basis==='time')return m0(sh)+' ÷ '+f0.format(R.tt)+' دقيقة = <b>'+m2(sh/R.tt)+' لكل دقيقة</b> ('+m2(sh/R.tt*60)+' للساعة)';
+  if(S.basis==='revenue')return m0(sh)+' ÷ '+m0(R.tr)+' مبيعات = <b>'+f1.format(sh/R.tr*100)+'% من سعر البيع</b> ('+f2.format(sh/R.tr)+' لكل 1 '+cur()+')';
+  return m0(sh)+' تُوزّع بنسب المنتجات اليدوية (مجموعها '+f1.format(R.bt)+')';
+}
+function howCard(R){
+  var F=R.F,T=R.T;
+  var tr=function(l,v,cls){return '<div class="'+(cls||'')+'">'+l+'</div><div class="'+(cls||'')+'">'+m0(v)+'</div><div class="'+(cls||'')+'">'+m0(v*12)+'</div>'};
+  var basisAmt=S.basis==='units'?unitsTxt(R.tq)+' شهرياً':S.basis==='time'?f0.format(R.tt)+' دقيقة إنتاج شهرياً':S.basis==='revenue'?m0(R.tr)+' مبيعات شهرياً':'مجموع النسب '+f1.format(R.bt);
+  return '<div class="res how"><h4>طريقة الحساب</h4><ol>'+
+    '<li>كل تكلفة تُحوَّل لمبلغ شهري: السنوية ÷ 12، والتي تُدفع مرة واحدة ÷ عمرها بالأشهر.</li>'+
+    '<li>التكاليف الخاصة تُحمَّل على منتجها، والمشتركة توزَّع '+BASIS[S.basis]+'.</li>'+
+    '<li>المستهلكة تُضاف إلى كل وحدة مباشرة.</li>'+
+    '<li>تكلفة الوحدة = (الخاصة + حصة المشتركة + المستهلكات) ÷ عدد الوحدات.</li></ol>'+
+    '<div class="tb"><div class="th"></div><div class="th">شهرياً</div><div class="th">سنوياً</div>'+
+    tr('ثابتة خاصة بمنتج',F.priv)+tr('ثابتة مشتركة',F.shared)+tr('مجموع التكاليف الثابتة',F.tot,'tt')+
+    tr('متغيرة (مستهلكات)',T.cons)+tr('إجمالي التكاليف',T.cost,'tt')+'</div>'+
+    '<div class="fm">أساس التوزيع: <b>'+BASIS[S.basis]+'</b> · '+basisAmt+'</div>'+
+    '<div class="fm">معدل التحميل: '+rateHtml(R)+'</div>'+
+    (R.tq?'<div class="fm">متوسط التكاليف الثابتة للوحدة: '+m0(F.tot)+' ÷ '+unitsTxt(R.tq)+' = <b>'+m2(F.tot/R.tq)+'</b></div>':'')+
+    '</div>';
+}
 function renderR(R){
   var h='<p class="note">التكاليف المشتركة '+m0(R.shared)+' شهرياً، موزعة '+BASIS[S.basis]+'. <button class="lnk" data-act="settings">تغيير</button></p>';
-  if(R.T.unalloc>0)h+='<div class="warn">'+m0(R.T.unalloc)+' من التكاليف المشتركة غير موزعة على أي منتج، لأن '+(S.basis==='units'?'عدد الوحدات':S.basis==='revenue'?'المبيعات':'النسب')+' صفر لكل المنتجات.</div>';
-  if(!S.p.length)h+='<div class="empty">أضف منتجاً لترى النتائج.</div>';
+  if(R.T.unalloc>0)h+='<div class="warn">'+m0(R.T.unalloc)+' من التكاليف المشتركة غير موزعة على أي منتج، لأن '+(S.basis==='units'?'عدد الوحدات':S.basis==='time'?'دقائق الإنتاج':S.basis==='revenue'?'المبيعات':'النسب')+' صفر لكل المنتجات.</div>';
+  if(!S.p.length){h+='<div class="empty">أضف منتجاً لترى النتائج.</div>';$('#tab-r').innerHTML=h;return}
+  h+=howCard(R);
+  if(S.prev&&S.prev.why)h+='<p class="note">التغيّر في تكلفة الوحدة مقارنةً بما قبل آخر تعديل: <b>'+esc(S.prev.why)+'</b></p>';
   R.rows.forEach(function(r){
     var parts=[[r.fixed,'c1','خاصة'],[r.alloc,'c2','مشتركة'],[r.cons,'c3','مستهلكات']];
     var bar=r.tot>0?parts.map(function(x){return x[0]>0?'<span class="'+x[1]+'" style="width:'+(x[0]/r.tot*100).toFixed(2)+'%"></span>':''}).join(''):'';
+    var sk=Object.keys(r.secs).sort(function(a,b){return r.secs[b]-r.secs[a]});
+    var secs=r.q&&sk.length?'<div class="secs">'+sk.map(function(g){var pu=r.secs[g]/r.q;return row(SEC[g],m2(pu)+(r.uc?' <small>'+f0.format(pu/r.uc*100)+'%</small>':''))}).join('')+'</div>':'';
+    var open=!!OPEN[r.p.id],det='';
+    if(open){
+      det='<div class="det">'+(r.items.length?sk.map(function(g){
+        var its=r.items.filter(function(it){return it.c.g===g});
+        return '<div class="dg"><span>'+SEC[g]+'</span><span>'+m0(r.secs[g])+' شهرياً</span></div>'+its.map(function(it){
+          return '<div class="di"><div class="dh"><span>'+esc(it.c.n)+' <span class="tag t'+it.c.t+'">'+TYPES[it.c.t].n+'</span></span><span>'+(it.pu==null?'—':m2(it.pu))+'</span></div><div class="dm">'+methodTxt(R,r,it)+'</div></div>';
+        }).join('');
+      }).join(''):'<div class="dm">لا توجد تكاليف على هذا المنتج.</div>')+'</div>';
+    }
     h+='<div class="res"><div class="rt"><div><div class="nm">'+esc(r.p.n)+'</div><div class="sb">'+f0.format(r.q)+' وحدة/شهر · '+f1.format(r.share*100)+'% من المشتركة</div></div>'+
-      '<div class="uc"><div class="kl">تكلفة الوحدة</div><div class="big">'+(r.uc==null?'—':m2(r.uc))+'</div></div></div>'+
+      '<div class="uc"><div class="kl">تكلفة الوحدة</div><div class="big">'+(r.uc==null?'—':m2(r.uc))+'</div>'+deltaHtml(r)+'</div></div>'+
       (r.q?'':'<div class="warn">أدخل عدد الوحدات الشهرية لحساب تكلفة الوحدة.</div>')+
+      secs+
       '<div class="bar">'+bar+'</div><div class="lg">'+parts.map(function(x){return '<span><i class="'+x[1]+'"></i>'+x[2]+' '+m0(x[0])+'</span>'}).join('')+'</div>'+
       '<div class="rows">'+
       row('إجمالي التكلفة الشهرية',m0(r.tot))+
@@ -246,9 +378,9 @@ function renderR(R){
       row('الربح الشهري','<b class="'+(r.profit>=0?'ok':'bad')+'">'+m0(r.profit)+'</b>')+
       row('نقطة التعادل',r.be==null?'<span class="bad">السعر لا يغطي التكلفة المتغيرة</span>':f0.format(Math.ceil(r.be))+' وحدة/شهر')+
       row('السعر المقترح لهامش '+f0.format(N(S.target))+'%',r.sp==null?'—':m2(r.sp))+
-      '</div></div>';
+      '</div><button class="detb" data-act="det" data-id="'+r.p.id+'" aria-expanded="'+open+'">'+(open?'إخفاء التفاصيل':'التفاصيل ('+r.items.length+' بند)')+'</button>'+det+'</div>';
   });
-  if(S.p.length)h+='<p class="foot">نقطة التعادل: أقل عدد وحدات شهرياً يغطي كل التكاليف، محسوبة على حصة المشتركة الحالية. الهامش = ربح الوحدة ÷ سعر البيع.</p>';
+  h+='<p class="foot">نقطة التعادل: أقل عدد وحدات شهرياً يغطي كل التكاليف، محسوبة على حصة المشتركة الحالية. الهامش = ربح الوحدة ÷ سعر البيع.</p>';
   $('#tab-r').innerHTML=h;
 }
 function renderTabs(){
@@ -257,7 +389,7 @@ function renderTabs(){
   $('#np').textContent=S.p.length?'('+S.p.length+')':'';
   $('#nc').textContent=S.c.length?'('+S.c.length+')':'';
 }
-function renderAll(){var R=compute();renderKpis(R);renderP();renderC();renderR(R);renderTabs()}
+function renderAll(){var R=compute();LAST=R;renderKpis(R);renderP();renderC();renderR(R);renderTabs()}
 
 function toast(m){var t=$('#toast');t.textContent=m;t.classList.add('on');clearTimeout(t._h);t._h=setTimeout(function(){t.classList.remove('on')},1600)}
 function openSheet(html){$('#sheet').innerHTML=html;$('#ov').classList.add('on');document.body.style.overflow='hidden'}
@@ -268,11 +400,13 @@ function acts(isNew){return '<div class="err" id="er"></div><div class="acts"><b
 
 function editP(id){
   var p=id?prod(id):null,isNew=!p;
-  if(isNew)p={n:'',q:'',pr:'',w:''};
+  if(isNew)p={n:'',q:'',pr:'',w:'',m:''};
+  var last=S.basis==='manual'?'fw':S.basis==='time'?'fm':'fp';
   openSheet('<div class="sh"><h3>'+(isNew?'منتج جديد':'تعديل المنتج')+'</h3>'+
     fld('اسم المنتج','<input id="fn" value="'+esc(p.n)+'" placeholder="مثال: عسل سدر 500 غ" enterkeyhint="next">')+
     '<div class="two">'+fld('الوحدات المنتجة شهرياً','<input id="fq" inputmode="decimal" value="'+esc(p.q)+'" placeholder="0" enterkeyhint="next">')+
-    fld('سعر بيع الوحدة','<input id="fp" inputmode="decimal" value="'+esc(p.pr)+'" placeholder="0.00" enterkeyhint="'+(S.basis==='manual'?'next':'done')+'">')+'</div>'+
+    fld('سعر بيع الوحدة','<input id="fp" inputmode="decimal" value="'+esc(p.pr)+'" placeholder="0.00" enterkeyhint="'+(last==='fp'?'done':'next')+'">')+'</div>'+
+    (S.basis==='time'?fld('دقائق الإنتاج لكل وحدة','<input id="fm" inputmode="decimal" value="'+esc(p.m)+'" placeholder="0" enterkeyhint="done">'):'')+
     (S.basis==='manual'?fld('نسبته من التكاليف المشتركة %','<input id="fw" inputmode="decimal" value="'+esc(p.w)+'" placeholder="0" enterkeyhint="done">'):'')+
     acts(isNew)+'</div>');
   if(isNew)$('#fn').focus();
@@ -282,86 +416,93 @@ function editP(id){
     var q=N($('#fq').value);if(q<0)return err('عدد الوحدات لا يكون سالباً');
     var pr=N($('#fp').value);if(pr<0)return err('السعر لا يكون سالباً');
     var w=$('#fw')?N($('#fw').value):N(p.w);
-    if(isNew)S.p.push({id:uid(),n:n,q:q,pr:pr,w:w});else{p.n=n;p.q=q;p.pr=pr;p.w=w}
-    commit();closeSheet();toast('تم الحفظ');
+    var m=$('#fm')?N($('#fm').value):N(p.m);if(m<0)return err('الدقائق لا تكون سالبة');
+    if(isNew)S.p.push({id:uid(),n:n,q:q,pr:pr,w:w,m:m});else{p.n=n;p.q=q;p.pr=pr;p.w=w;p.m=m}
+    commit((isNew?'إضافة منتج «':'تعديل منتج «')+n+'»');closeSheet();toast('تم الحفظ');
   };
   if(!isNew)$('#dl').onclick=function(){
     if(!confirm('حذف «'+p.n+'»؟ تكاليفه الخاصة ستصبح مشتركة.'))return;
-    S.p=S.p.filter(function(x){return x.id!==id});S.c.forEach(function(c){if(c.to===id)c.to=''});
-    commit();closeSheet();toast('تم الحذف');
+    S.p=S.p.filter(function(x){return x.id!==id});S.c.forEach(function(c){if(c.to===id)c.to=''});delete OPEN[id];
+    commit('حذف منتج «'+p.n+'»');closeSheet();toast('تم الحذف');
   };
 }
 
 function editC(id){
   var c=null;for(var i=0;i<S.c.length;i++)if(S.c[i].id===id)c=S.c[i];
-  var isNew=!c;if(isNew)c={n:'',a:'',t:'m',l:12,to:''};
-  var d={t:c.t,to:prod(c.to)?c.to:''};
+  var isNew=!c;if(isNew)c={n:'',a:'',t:'m',l:12,to:'',g:''};
+  var d={t:c.t,to:prod(c.to)?c.to:'',g:SEC[c.g]?c.g:'',gt:!isNew};
+  if(!d.g)d.g=guessG(c.n,d.t);
   var segs=ORDER.map(function(t){return '<button type="button" data-t="'+t+'" class="'+(d.t===t?'on':'')+'">'+TYPES[t].n+'</button>'}).join('');
   var chips='<button type="button" data-to="" id="chAll" class="'+(d.to===''?'on':'')+'">مشتركة على الكل</button>'+
     S.p.map(function(p){return '<button type="button" data-to="'+p.id+'" class="'+(d.to===p.id?'on':'')+'">'+esc(p.n)+'</button>'}).join('');
+  var gch=Object.keys(SEC).map(function(g){return '<button type="button" data-g="'+g+'">'+SEC[g]+'</button>'}).join('');
   openSheet('<div class="sh"><h3>'+(isNew?'تكلفة جديدة':'تعديل التكلفة')+'</h3>'+
     fld('اسم البند','<input id="fn" value="'+esc(c.n)+'" placeholder="مثال: إيجار المحل" enterkeyhint="next">')+
     '<div class="fld"><span>نوع التكلفة</span><div class="seg" id="seg">'+segs+'</div><small class="hint" id="hint"></small></div>'+
     '<div class="two">'+fld('<span id="al"></span>','<input id="fa" inputmode="decimal" value="'+esc(c.a)+'" placeholder="0" enterkeyhint="next">')+
     fld('العمر الافتراضي (شهر)','<input id="fl" inputmode="numeric" value="'+esc(c.l||12)+'" enterkeyhint="done">','lw')+'</div>'+
+    '<div class="fld"><span>القسم</span><div class="chips" id="gch">'+gch+'</div></div>'+
     '<div class="fld"><span>تخص</span><div class="chips" id="chips">'+chips+'</div></div>'+
     '<div class="pv" id="pv"></div>'+acts(isNew)+'</div>');
+  function markG(){[].forEach.call($('#gch').children,function(x){x.classList.toggle('on',x.dataset.g===d.g)})}
   function upd(){
     $('#al').textContent=TYPES[d.t].amt;$('#hint').textContent=HINT[d.t];
     $('#lw').style.display=d.t==='o'?'':'none';
     $('#chAll').textContent=d.t==='u'?'كل المنتجات':'مشتركة على الكل';
+    if(!d.gt){d.g=guessG($('#fn').value,d.t)}markG();
     var a=N($('#fa').value),l=Math.max(1,N($('#fl').value)),pp=prod(d.to);
     $('#pv').innerHTML=d.t==='u'
       ?'تُضاف '+m2(a)+' إلى تكلفة كل وحدة من '+(pp?esc(pp.n):'كل المنتجات')
-      :'= '+m0(d.t==='o'?a/l:d.t==='y'?a/12:a)+' شهرياً '+(pp?'على '+esc(pp.n):'تُوزّع على المنتجات');
+      :'= '+m0(d.t==='o'?a/l:d.t==='y'?a/12:a)+' شهرياً '+(pp?'على '+esc(pp.n):'تُوزّع على المنتجات '+BASIS[S.basis]);
   }
   $('#seg').onclick=function(e){var b=e.target.closest('[data-t]');if(!b)return;d.t=b.dataset.t;[].forEach.call(this.children,function(x){x.classList.toggle('on',x===b)});upd()};
   $('#chips').onclick=function(e){var b=e.target.closest('[data-to]');if(!b)return;d.to=b.dataset.to;[].forEach.call(this.children,function(x){x.classList.toggle('on',x===b)});upd()};
-  $('#fa').oninput=upd;$('#fl').oninput=upd;upd();
+  $('#gch').onclick=function(e){var b=e.target.closest('[data-g]');if(!b)return;d.g=b.dataset.g;d.gt=true;markG()};
+  $('#fn').oninput=upd;$('#fa').oninput=upd;$('#fl').oninput=upd;upd();
   if(isNew)$('#fn').focus();
   $('#cx').onclick=closeSheet;
   $('#sv').onclick=function(){
     var n=$('#fn').value.trim();if(!n)return err('اكتب اسم البند');
     var a=N($('#fa').value);if(!(a>0))return err('أدخل مبلغاً أكبر من صفر');
     var l=Math.round(N($('#fl').value));if(d.t==='o'&&!(l>=1))return err('العمر الافتراضي شهر واحد على الأقل');
-    var o={n:n,a:a,t:d.t,l:l>=1?l:12,to:d.to};
+    var o={n:n,a:a,t:d.t,l:l>=1?l:12,to:d.to,g:d.g};
     if(isNew){o.id=uid();S.c.push(o)}else{for(var k in o)c[k]=o[k]}
-    commit();closeSheet();toast('تم الحفظ');
+    commit((isNew?'إضافة تكلفة «':'تعديل تكلفة «')+n+'»');closeSheet();toast('تم الحفظ');
   };
   if(!isNew)$('#dl').onclick=function(){
     if(!confirm('حذف «'+c.n+'»؟'))return;
-    S.c=S.c.filter(function(x){return x.id!==id});commit();closeSheet();toast('تم الحذف');
+    S.c=S.c.filter(function(x){return x.id!==id});commit('حذف تكلفة «'+c.n+'»');closeSheet();toast('تم الحذف');
   };
 }
 
 function download(name,text,type){var a=document.createElement('a');a.href=URL.createObjectURL(new Blob([text],{type:type}));a.download=name;document.body.appendChild(a);a.click();setTimeout(function(){URL.revokeObjectURL(a.href);a.remove()},500)}
 function today(){return new Date().toISOString().slice(0,10)}
 function csv(){
-  var R=compute(),r2=function(x){return x==null?'':Math.round(x*100)/100};
-  var lines=[['المنتج','الوحدات الشهرية','تكاليف خاصة','حصة المشتركة','مستهلكات','إجمالي التكلفة','تكلفة الوحدة','سعر البيع','ربح الوحدة','الهامش %','الربح الشهري','نقطة التعادل']];
-  R.rows.forEach(function(r){lines.push([r.p.n,r.q,r2(r.fixed),r2(r.alloc),r2(r.cons),r2(r.tot),r2(r.uc),r2(r.pr),r2(r.pu),r2(r.mp),r2(r.profit),r.be==null?'':Math.ceil(r.be)])});
+  var R=compute(),r2=function(x){return x==null?'':Math.round(x*100)/100},sk=Object.keys(SEC);
+  var lines=[['المنتج','الوحدات الشهرية','دقائق/وحدة','حصة المشتركة %','تكاليف خاصة','حصة المشتركة','مستهلكات','إجمالي التكلفة','تكلفة الوحدة'].concat(sk.map(function(g){return 'للوحدة: '+SEC[g]})).concat(['سعر البيع','ربح الوحدة','الهامش %','الربح الشهري','نقطة التعادل'])];
+  R.rows.forEach(function(r){lines.push([r.p.n,r.q,N(r.p.m),r2(r.share*100),r2(r.fixed),r2(r.alloc),r2(r.cons),r2(r.tot),r2(r.uc)].concat(sk.map(function(g){return r.q&&r.secs[g]?r2(r.secs[g]/r.q):''})).concat([r2(r.pr),r2(r.pu),r2(r.mp),r2(r.profit),r.be==null?'':Math.ceil(r.be)]))});
   var s=lines.map(function(l){return l.map(function(v){v=String(v);return /[",\n]/.test(v)?'"'+v.replace(/"/g,'""')+'"':v}).join(',')}).join('\n');
-  download('costs-'+today()+'.csv','\uFEFF'+s,'text/csv;charset=utf-8');
+  download('costs-'+today()+'.csv','﻿'+s,'text/csv;charset=utf-8');
 }
 function settings(){
   openSheet('<div class="sh"><h3>الإعدادات</h3>'+
-    '<div class="fld"><span>توزيع التكاليف المشتركة</span><div class="seg" id="bs">'+Object.keys(BASIS).map(function(k){return '<button type="button" data-b="'+k+'" class="'+(S.basis===k?'on':'')+'">'+BASIS[k]+'</button>'}).join('')+'</div><small class="hint" id="bh">'+BH[S.basis]+'</small></div>'+
+    '<div class="fld"><span>توزيع التكاليف المشتركة</span><div class="seg" id="bs">'+Object.keys(BASIS).map(function(k){return '<button type="button" data-b="'+k+'" class="'+(S.basis===k?'on':'')+'">'+BSHORT[k]+'</button>'}).join('')+'</div><small class="hint" id="bh">'+BH[S.basis]+'</small></div>'+
     '<div class="two">'+fld('هامش الربح المستهدف %','<input id="tg" inputmode="decimal" value="'+esc(S.target)+'">')+fld('العملة','<input id="cu" value="'+esc(S.cur)+'">')+'</div>'+
     '<div class="fld"><span>البيانات</span><div class="grid2"><button id="exp">تصدير نسخة احتياطية</button><button id="imp">استيراد نسخة</button><button id="csv">تصدير النتائج (Excel)</button><button class="dng" id="rst">مسح كل البيانات</button></div></div>'+
     '<div class="acts"><button class="pri" id="cx">تم</button></div></div>');
-  $('#bs').onclick=function(e){var b=e.target.closest('[data-b]');if(!b)return;S.basis=b.dataset.b;[].forEach.call(this.children,function(x){x.classList.toggle('on',x===b)});$('#bh').textContent=BH[S.basis];commit()};
+  $('#bs').onclick=function(e){var b=e.target.closest('[data-b]');if(!b||b.dataset.b===S.basis)return;S.basis=b.dataset.b;[].forEach.call(this.children,function(x){x.classList.toggle('on',x===b)});$('#bh').textContent=BH[S.basis];commit('تغيير التوزيع إلى «'+BASIS[S.basis]+'»')};
   $('#tg').oninput=function(){S.target=Math.min(95,Math.max(0,N(this.value)));commit()};
   $('#cu').oninput=function(){S.cur=this.value.trim()||'ر.س';commit()};
   $('#exp').onclick=function(){download('costs-backup-'+today()+'.json',JSON.stringify(S,null,2),'application/json')};
   $('#imp').onclick=function(){$('#file').click()};
   $('#csv').onclick=csv;
-  $('#rst').onclick=function(){if(confirm('مسح كل المنتجات والتكاليف نهائياً؟')){S={v:2,basis:S.basis,target:S.target,cur:S.cur,p:[],c:[]};commit();closeSheet();toast('تم المسح')}};
+  $('#rst').onclick=function(){if(confirm('مسح كل المنتجات والتكاليف نهائياً؟')){S={v:3,basis:S.basis,target:S.target,cur:S.cur,p:[],c:[],prev:null};OPEN={};commit();closeSheet();toast('تم المسح')}};
   $('#cx').onclick=closeSheet;
 }
 $('#file').onchange=function(){
   var f=this.files[0];if(!f)return;var rd=new FileReader();
   rd.onload=function(){var d=null;try{d=norm(JSON.parse(rd.result))}catch(e){}
-    if(!d)return alert('الملف غير صالح');S=d;commit();closeSheet();toast('تم الاستيراد')};
+    if(!d)return alert('الملف غير صالح');S=d;OPEN={};commit('استيراد نسخة');closeSheet();toast('تم الاستيراد')};
   rd.readAsText(f);this.value='';
 };
 
@@ -370,6 +511,7 @@ document.addEventListener('click',function(e){
   if(b){var a=b.dataset.act,id=b.dataset.id;
     if(a==='addP')editP();else if(a==='editP')editP(id);
     else if(a==='addC')editC();else if(a==='editC')editC(id);
+    else if(a==='det'){OPEN[id]=!OPEN[id];renderR(LAST)}
     else if(a==='settings')settings();return}
   var t=e.target.closest('#tabs [data-tab]');
   if(t){tab=t.dataset.tab;renderTabs()}
