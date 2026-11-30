@@ -19,6 +19,11 @@ button{font:inherit;color:inherit;cursor:pointer}
 .hd{display:flex;justify-content:space-between;align-items:center;gap:12px;margin-bottom:14px}
 .hd h1{font-size:22px;font-weight:600;margin:0}
 .hd p{margin:0;color:var(--mu);font-size:13px}
+.hb{display:flex;gap:6px;flex-shrink:0}
+#acct{color:var(--ac);font-weight:500}
+#acct.bad{color:var(--bad)}
+.acc p{margin:0 0 12px;font-size:14px;color:var(--mu)}
+.acc .ok2{background:var(--acs);color:var(--ac);border-radius:10px;padding:10px 12px;font-size:14px;margin-bottom:12px}
 .hd button{border:1px solid var(--bd);background:var(--card);border-radius:10px;height:40px;padding:0 14px;font-size:14px}
 .kpis{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:12px}
 @media(min-width:640px){.kpis{grid-template-columns:repeat(4,1fr)}}
@@ -34,7 +39,8 @@ button{font:inherit;color:inherit;cursor:pointer}
 .tabs .ic:disabled{opacity:.35;cursor:default}
 .tabs .ic svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
 .tabs button{white-space:nowrap;padding:0 4px}
-@media(max-width:400px){.tabs button{font-size:13px}.tabs b{font-size:11px}}
+.hd button{padding:0 10px}
+@media(max-width:400px){.hd h1{font-size:20px}.hd p{font-size:12px}.tabs button{font-size:13px}.tabs b{font-size:11px}}
 .tabs b{font-weight:400;font-size:12px;opacity:.8}
 .tab{display:none}.tab.on{display:block}
 .add{width:100%;height:48px;border:1.5px dashed var(--ac);background:var(--card);color:var(--ac);border-radius:12px;font-weight:600;margin-bottom:12px}
@@ -136,7 +142,7 @@ input:focus{outline:2px solid var(--ac);outline-offset:-1px;background:var(--car
 <div class="app">
   <header class="hd">
     <div><h1>حاسبة التكاليف</h1><p>التكلفة الحقيقية لكل وحدة من منتجاتك</p></div>
-    <button data-act="settings">الإعدادات</button>
+    <div class="hb"><button data-act="acct" id="acct">دخول</button><button data-act="settings">الإعدادات</button></div>
   </header>
   <section class="kpis" id="kpis"></section>
   <section class="yr" id="yr"></section>
@@ -211,7 +217,113 @@ function norm(d){
 var S;try{S=norm(JSON.parse(localStorage.getItem(KEY)))}catch(e){}
 if(!S)S=empty();
 var tab='p',LAST=null,OPEN={};
-function save(){try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){toast('تعذّر الحفظ في هذا المتصفح')}}
+function persist(){try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){toast('تعذّر الحفظ في هذا المتصفح')}}
+function save(){persist();markDirty()}
+
+// ===== المزامنة مع الحساب (Supabase: جدول costs_data، صف واحد لكل مستخدم، RLS) =====
+// البيانات تبقى محفوظة على الجهاز وتعمل بلا إنترنت، وتُرفع للحساب بعد كل تعديل وتُسحب عند الفتح.
+var SB_URL='https://uyhjdnxbbsksuzckzybx.supabase.co',SB_KEY='sb_publishable_px1EL7qaDTScEZjqKUmlGw_mwwcPV-l';
+var SB_JS='/almfrje/vendor-supabase-2.112.3.js',SYNC_KEY='costs-sync-v1';
+var sb=null,user=null,pushT=null,ver=0,busy=false,syncSt='';
+var SY;try{SY=JSON.parse(localStorage.getItem(SYNC_KEY))||{}}catch(e){SY={}}
+function saveSY(){try{localStorage.setItem(SYNC_KEY,JSON.stringify(SY))}catch(e){}}
+function markDirty(){ver++;SY.dirty=true;saveSY();if(user){clearTimeout(pushT);pushT=setTimeout(pushRemote,1200)}}
+function hasData(d){return !!(d&&(d.p.length||d.c.length))}
+function setSync(st){syncSt=st;var b=$('#acct');if(!b)return;
+  var T={'':'دخول',ok:'✓ متزامن',saving:'يحفظ…',offline:'بلا اتصال',error:'⚠ المزامنة'};
+  b.textContent=user?(T[st]||'حسابي'):'دخول';b.classList.toggle('bad',!!user&&st==='error');
+  var i=$('#syi');if(i)i.innerHTML=syncInfo();
+}
+function syncInfo(){
+  if(syncSt==='error')return '<span class="bad">تعذّرت المزامنة. ستُعاد المحاولة تلقائياً.</span>';
+  if(syncSt==='offline'||!navigator.onLine)return 'لا يوجد اتصال. تعديلاتك محفوظة على الجهاز وتُرفع عند عودة الاتصال.';
+  if(syncSt==='saving')return 'جارٍ الحفظ…';
+  return SY.at?'آخر مزامنة: '+new Date(SY.at).toLocaleString('ar-SA-u-nu-latn',{dateStyle:'medium',timeStyle:'short'}):'';
+}
+function applyRemote(row){
+  var d=norm(row.data);if(!d)return;
+  S=d;OPEN={};persist();renderAll();
+  SY.at=row.updated_at;SY.uid=user.id;SY.dirty=false;saveSY();
+}
+function pushRemote(){
+  if(!user||!sb)return;
+  if(!navigator.onLine){setSync('offline');return}
+  if(busy){clearTimeout(pushT);pushT=setTimeout(pushRemote,800);return}
+  busy=true;var v=ver,at=new Date().toISOString();setSync('saving');
+  sb.from('costs_data').upsert({user_id:user.id,data:S,updated_at:at},{onConflict:'user_id'}).then(function(r){
+    busy=false;
+    if(r.error){setSync('error');clearTimeout(pushT);pushT=setTimeout(pushRemote,15000);return}
+    SY.at=at;SY.uid=user.id;if(v===ver)SY.dirty=false;saveSY();setSync('ok');
+    if(SY.dirty){clearTimeout(pushT);pushT=setTimeout(pushRemote,800)}
+  },function(){busy=false;setSync('error')});
+}
+function pull(){
+  if(!user||!sb)return;
+  if(!navigator.onLine){setSync('offline');return}
+  if(busy)return;busy=true;setSync('saving');
+  sb.from('costs_data').select('data,updated_at').eq('user_id',user.id).maybeSingle().then(function(r){
+    busy=false;
+    if(r.error){setSync('error');return}
+    var row=r.data,same=SY.uid===user.id;
+    if(!row){SY.uid=user.id;saveSY();if(hasData(S))pushRemote();else setSync('ok');return}
+    if(same&&!SY.dirty){if(row.updated_at!==SY.at)applyRemote(row);setSync('ok');return}
+    if(same&&row.updated_at===SY.at){pushRemote();return}
+    // جهاز جديد على الحساب، أو تعديلات هنا وهناك منذ آخر مزامنة
+    var rd=norm(row.data);
+    if(!hasData(S)||!rd||JSON.stringify(rd.p)+JSON.stringify(rd.c)===JSON.stringify(S.p)+JSON.stringify(S.c)){applyRemote(row);setSync('ok');return}
+    if(confirm('في حسابك بيانات محفوظة تختلف عن البيانات الموجودة على هذا الجهاز.\n\n«موافق»: اعتماد بيانات الحساب (تُستبدل بيانات هذا الجهاز).\n«إلغاء»: اعتماد بيانات هذا الجهاز ورفعها إلى الحساب.')){applyRemote(row);setSync('ok')}
+    else{SY.uid=user.id;saveSY();pushRemote()}
+  },function(){busy=false;setSync('error')});
+}
+function initSync(){
+  var sc=document.createElement('script');sc.src=SB_JS;
+  sc.onload=function(){
+    try{sb=window.supabase.createClient(SB_URL,SB_KEY,{auth:{flowType:'implicit',detectSessionInUrl:true,persistSession:true,autoRefreshToken:true,storageKey:'costs-auth'}})}catch(e){return}
+    sb.auth.onAuthStateChange(function(ev,ses){
+      var u=ses&&ses.user;
+      setTimeout(function(){
+        if(u&&(!user||user.id!==u.id)){user=u;setSync('');pull();if(ev==='SIGNED_IN')toast('تم تسجيل الدخول')}
+        else if(!u&&user){user=null;setSync('')}
+        else setSync(syncSt);
+        if($('#ov').classList.contains('on')&&$('#accs'))acct();
+      },0);
+    });
+  };
+  sc.onerror=function(){setSync('offline')};
+  document.head.appendChild(sc);
+  window.addEventListener('online',function(){if(user){if(SY.dirty)pushRemote();else pull()}});
+  window.addEventListener('offline',function(){if(user)setSync('offline')});
+  document.addEventListener('visibilitychange',function(){if(document.visibilityState==='visible'&&user&&!SY.dirty)pull()});
+}
+function acct(){
+  var h='<div class="sh acc" id="accs"><h3>حسابي</h3>';
+  if(!sb)h+='<p>تعذّر تحميل خدمة الحساب. تأكد من الاتصال بالإنترنت ثم أعد فتح الصفحة.</p><div class="acts"><button class="pri" id="cx">إغلاق</button></div>';
+  else if(!user)h+='<p>سجّل دخولك بالإيميل لتفتح بياناتك من أي جهاز. بيانات هذا الجهاز تُرفع إلى حسابك تلقائياً.</p>'+
+    fld('الإيميل','<input id="em" type="email" inputmode="email" autocomplete="email" dir="ltr" placeholder="name@example.com" enterkeyhint="send">')+
+    '<div class="err" id="er"></div><div class="acts"><button class="pri" id="sv">أرسل رابط الدخول</button><button id="cx">إلغاء</button></div>';
+  else h+='<div class="ok2">مسجّل الدخول: <b dir="ltr">'+esc(user.email)+'</b></div><p id="syi">'+syncInfo()+'</p>'+
+    '<div class="acts"><button class="pri" id="sn">مزامنة الآن</button><button class="dng" id="lo">تسجيل الخروج</button><button id="cx">إغلاق</button></div>';
+  openSheet(h+'</div>');
+  $('#cx').onclick=closeSheet;
+  if(sb&&!user){
+    $('#sv').onclick=function(){
+      var em=$('#em').value.trim(),b=this;if(!/^\S+@\S+\.\S+$/.test(em))return err('اكتب إيميلاً صحيحاً');
+      b.disabled=true;b.textContent='جارٍ الإرسال…';
+      sb.auth.signInWithOtp({email:em,options:{emailRedirectTo:location.origin+location.pathname,shouldCreateUser:true}}).then(function(r){
+        b.disabled=false;b.textContent='أرسل رابط الدخول';
+        if(r.error){var m=String(r.error.message||'');return err(/rate|limit|seconds/i.test(m)?'طلبات كثيرة. انتظر قليلاً ثم أعد المحاولة.':'تعذّر الإرسال: '+m)}
+        $('#accs').innerHTML='<h3>حسابي</h3><div class="ok2">أرسلنا رابط الدخول إلى <b dir="ltr">'+esc(em)+'</b></div><p>افتح الإيميل واضغط الرابط، ويُفضّل فتحه على هذا الجهاز. إن لم يصل خلال دقائق فراجع مجلد الرسائل غير المرغوب فيها.</p><div class="acts"><button class="pri" id="cx">تم</button></div>';
+        $('#cx').onclick=closeSheet;
+      },function(){b.disabled=false;b.textContent='أرسل رابط الدخول';err('تعذّر الاتصال')});
+    };
+    setTimeout(function(){var e=$('#em');if(e)e.focus()},50);
+  }
+  if(sb&&user){
+    $('#sn').onclick=function(){if(SY.dirty)pushRemote();else pull()};
+    $('#lo').onclick=function(){if(!confirm('تسجيل الخروج؟ تبقى بياناتك على هذا الجهاز ومحفوظة في حسابك.'))return;
+      if(SY.dirty)pushRemote();sb.auth.signOut().then(function(){user=null;setSync('');closeSheet();toast('تم تسجيل الخروج')})};
+  }
+}
 // why: وصف التعديل. إن وُجد تُحفظ تكاليف الوحدة قبل التعديل للمقارنة.
 function commit(why){
   if(why&&LAST){var uc={};LAST.rows.forEach(function(r){uc[r.p.id]=r.uc});S.prev={why:why,at:Date.now(),uc:uc}}
@@ -543,7 +655,7 @@ function settings(){
   $('#exp').onclick=function(){download('costs-backup-'+today()+'.json',JSON.stringify(S,null,2),'application/json')};
   $('#imp').onclick=function(){$('#file').click()};
   $('#csv').onclick=csv;
-  $('#rst').onclick=function(){if(confirm('مسح كل المنتجات والتكاليف نهائياً؟')){S={v:3,basis:S.basis,target:S.target,cur:S.cur,p:[],c:[],prev:null};OPEN={};commit();closeSheet();toast('تم المسح')}};
+  $('#rst').onclick=function(){if(confirm('مسح كل المنتجات والتكاليف نهائياً؟'+(user?' (تُمسح من حسابك أيضاً)':''))){S={v:3,basis:S.basis,target:S.target,cur:S.cur,p:[],c:[],prev:null};OPEN={};commit();closeSheet();toast('تم المسح')}};
   $('#cx').onclick=closeSheet;
 }
 $('#file').onchange=function(){
@@ -560,6 +672,7 @@ document.addEventListener('click',function(e){
     else if(a==='addC')editC();else if(a==='editC')editC(id);
     else if(a==='det'){OPEN[id]=!OPEN[id];renderR(LAST)}
     else if(a==='settings')settings();
+    else if(a==='acct')acct();
     else if(a==='back')goBack();else if(a==='home')goHome();return}
   var t=e.target.closest('#tabs [data-tab]');
   if(t)go(t.dataset.tab)
@@ -573,7 +686,7 @@ $('#sheet').addEventListener('keydown',function(e){
 });
 document.addEventListener('keydown',function(e){if(e.key==='Escape')closeSheet()});
 try{history.replaceState({tab:'p',d:0},'')}catch(e){}
-renderAll();save();
+renderAll();persist();initSync();
 })();
 </script>
 </body>
