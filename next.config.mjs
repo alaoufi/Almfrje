@@ -14,7 +14,13 @@ const nextConfig = {
     ],
   },
   async rewrites() {
-    return [
+    // النطاق الفرعي co.alaoufi.me: حاسبة التكاليف على الجذر مباشرة (قبل صفحة app/page.tsx).
+    // إن لم يُطبَّق هذا على Cloudflare Workers فصفحة الجذر تحوّل إلى /co احتياطاً.
+    const coHost = [{ type: 'host', value: 'co.alaoufi.me' }];
+    const beforeFiles = [
+      { source: '/', has: coHost, destination: '/costs/index.html' },
+    ];
+    const afterFiles = [
       // وسيط قاعدة بيانات المفرجي: بعض الشبكات (خصوصاً على أجهزة الكمبيوتر) تحجب نطاق
       // Supabase مباشرةً فتظهر شاشة الدخول الخاطئة ويفشل كل شيء. هذا المسار يمرّر
       // REST/Auth عبر نطاق الموقع نفسه، ويتحوّل إليه المتصفّح تلقائياً عند الحجب.
@@ -36,6 +42,7 @@ const nextConfig = {
       { source: '/co', destination: '/costs/index.html' },
       { source: '/co/', destination: '/costs/index.html' },
     ];
+    return { beforeFiles, afterFiles };
   },
   async headers() {
     const securityHeaders = [
