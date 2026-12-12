@@ -2975,7 +2975,7 @@ async function screenPersonEdit(arg) {
             const j = await r.json().catch(() => ({}));
             if (r.status === 409) { toast('📱 هذا الجوال له حسابٌ بالفعل — حُفظت بيانات الشخص. لتعيين كلمة المرور: المزيد ← الأعضاء ← «توليد كلمة مرور».'); }
             else if (!r.ok || !j.ok) { throw new Error(j.error || ('تعذّر إنشاء الحساب (' + r.status + ')')); }
-            else { toast('تم إنشاء حساب دخول للعضو ✓'); }
+            else { toast(j.restored ? 'كان لهذا الجوال حساب دخول بلا عضوية — أُعيد ربطه وتفعيله ✓' : 'تم إنشاء حساب دخول للعضو ✓'); }
           }
         } catch (e) {
           // لا نُوقف الحفظ — البيانات أهم من خطوة الحساب
@@ -6152,7 +6152,51 @@ async function screenMembersForManager() {
 }
 /* ===== نافذة موافقة طلبات التسجيل — تظهر للمدير فور دخوله (الاسم + الجوال → موافقة/رفض) ===== */
 // عضوٌ سجّل نفسه وبانتظار توثيق الإدارة: إمّا قديمٌ غير مفعّل، أو جديدٌ متصفّح موسومٌ unverified
-function isPendingReg(m) { return !!(m && m.role === 'viewer' && m.person_id && (!m.is_active || (m.perms && m.perms.unverified === true))); }
+function isPendingReg(m) { return !!(m && m.role === 'viewer' && m.username !== 'guest' && (!m.is_active || (m.perms && m.perms.unverified === true))); }
+// استدعاء عمليات الإدارة على الخادم (بمفتاح الخدمة) — للمدير فقط
+async function adminApi(body) {
+  const { data: { session } } = await sb.auth.getSession();
+  const r = await fetch('/api/almfrje-admin', { method: 'POST', headers: { 'Content-Type': 'application/json', 'Authorization': 'Bearer ' + ((session && session.access_token) || '') }, body: JSON.stringify(body) });
+  const j = await r.json().catch(() => ({}));
+  if (!r.ok || !j.ok) throw new Error(j.error || ('فشل (' + r.status + ')'));
+  return j;
+}
+// حذف الحساب نهائياً (العضوية + حساب الدخول) — حتى لا يبقى دخولٌ يتيم يعلّق صاحبه على «بانتظار التفعيل»
+async function deleteAccountFully(uid) { await adminApi({ action: 'delete_account', user_id: uid }); }
+// حسابات دخول بلا عضوية: أصحابها يرون «بانتظار التفعيل» ولا يظهرون في الكشوف
+let _orphans = null;
+async function loadOrphansInto(boxId) {
+  const box = document.getElementById(boxId); if (!box || !isAdmin()) return;
+  try { _orphans = (await adminApi({ action: 'orphans' })).orphans || []; }
+  catch (e) { box.innerHTML = `<div class="card"><div class="muted" style="font-size:.8rem">تعذّر فحص حسابات الدخول بلا عضوية: ${esc(e.message)}</div></div>`; return; }
+  if (!document.getElementById(boxId)) return;   // غادر الشاشة أثناء الجلب
+  if (!_orphans.length) { box.innerHTML = ''; return; }
+  box.innerHTML = `<div class="card" style="border-inline-start:4px solid #c92a2a"><h3>⏳ بانتظار التفعيل — حسابات بلا عضوية (${_orphans.length})</h3>
+    <p class="muted" style="font-size:.82rem;margin-top:-4px">سجّلوا دخولهم فظهر لهم «حسابك بانتظار التفعيل»، لكن عضويتهم محذوفة أو لم تُنشأ فلا يظهرون في الكشوف. تحقّق ثم فعّل، أو احذف الحساب نهائياً ليتمكّن صاحبه من التسجيل من جديد.</p>
+    ${_orphans.map(o => { const p = o.person_id ? byId.get(Number(o.person_id)) : null; return `
+    <div style="border:1px solid var(--line);border-radius:12px;padding:10px 12px;margin-bottom:8px">
+      <div style="font-weight:800">${esc(o.full_name || (p && p.name) || 'بلا اسم')}</div>
+      <div class="li-sub">📱 ${esc(o.phone || '—')}${o.last_sign_in_at ? ' • آخر دخول: ' + esc(String(o.last_sign_in_at).slice(0, 10)) : ''}</div>
+      <div class="li-sub">${p ? '🌳 ' + esc(lineageShort(p.id, 6)) : '<span style="color:var(--danger)">لا ربط تلقائي بالشجرة (جواله غير موجود في ملف شخص)</span>'}</div>
+      <div class="btn-row" style="margin-top:8px">
+        <button class="btn sm" data-orpok="${o.user_id}" style="font-weight:800">✅ تفعيل</button>
+        ${p ? `<button class="btn sm outline" data-go="#/person/${p.id}">👁 ملفه بالشجرة</button>` : ''}
+        <button class="btn sm danger" data-orpdel="${o.user_id}">🗑 حذف الحساب نهائياً</button>
+      </div>
+    </div>`; }).join('')}</div>`;
+  bindGo();
+  box.querySelectorAll('[data-orpok]').forEach(b => b.addEventListener('click', async () => {
+    const o = _orphans.find(x => x.user_id === b.dataset.orpok); if (!o) return;
+    b.disabled = true;
+    const ok = await guard(async () => { await adminApi({ action: 'restore', user_id: o.user_id, person_id: o.person_id || undefined, full_name: o.full_name || undefined }); });
+    if (ok) { toast('فُعِّل الحساب ✓ — يدخل صاحبه الآن مباشرة'); await loadAll(); screenMembers(); } else b.disabled = false;
+  }));
+  box.querySelectorAll('[data-orpdel]').forEach(b => b.addEventListener('click', async () => {
+    if (!(await confirm2('حذف حساب الدخول نهائياً؟ (لا يمسّ بياناته في الشجرة، ويستطيع التسجيل من جديد بجواله)', { danger: true, okText: 'حذف نهائي' }))) return;
+    const ok = await guard(async () => { await deleteAccountFully(b.dataset.orpdel); });
+    if (ok) { toast('حُذف الحساب'); screenMembers(); }
+  }));
+}
 function pendingRegs() { return (C.members || []).filter(isPendingReg); }
 function pendRegItemHtml(m) {
   const p = m.person_id ? byId.get(Number(m.person_id)) : null;
@@ -6167,7 +6211,7 @@ function pendRegItemHtml(m) {
 }
 function showPendingApprovals() {
   if (!isAdmin()) return;                       // القبول/الرفض صلاحية المدير
-  if (!pendingRegs().length) return;
+  if (!pendingRegs().length) { notifyOrphansOnce(); return; }
   try { if (sessionStorage.getItem('almfrje_approvals_shown') === '1') return; } catch (e) { /* */ }
   // لا تُزِح بطاقة التحية إن كانت معروضة — أعد المحاولة حتى تُغلق
   const root0 = document.getElementById('modalRoot');
@@ -6180,6 +6224,14 @@ function showPendingApprovals() {
      <div id="aprList">${pend.map(pendRegItemHtml).join('')}</div>
      <button class="btn outline" id="apr_later" style="width:100%;margin-top:10px">لاحقاً</button>`,
     () => bindApprovals());
+}
+// تنبيه المدير مرّة لكل جلسة بوجود حسابات دخول بلا عضوية (بانتظار التفعيل لكنها خارج الكشوف)
+async function notifyOrphansOnce() {
+  try { if (sessionStorage.getItem('almfrje_orphans_told') === '1') return; sessionStorage.setItem('almfrje_orphans_told', '1'); } catch (e) { /* */ }
+  try {
+    const n = ((await adminApi({ action: 'orphans' })).orphans || []).length;
+    if (n) toast('⏳ ' + n + ' حساب بانتظار التفعيل — المزيد ← الأعضاء');
+  } catch (e) { /* أفضل جهد */ }
 }
 function bindApprovals() {
   const later = document.getElementById('apr_later'); if (later) later.addEventListener('click', closeModal);
@@ -6206,7 +6258,7 @@ function bindApprovals() {
         <button class="btn sm outline" data-aprcancel="${uid}">تراجع</button>`;
     } else if (no2) {
       no2.disabled = true;
-      const ok = await guard(async () => { const { error } = await sb.from('almfrje_members').delete().eq('user_id', no2.dataset.aprno2); if (error) throw error; });
+      const ok = await guard(async () => { await deleteAccountFully(no2.dataset.aprno2); });
       if (ok) { toast('رُفض الطلب'); await loadAll(); refresh(); } else no2.disabled = false;
     } else if (cx) { refresh(); }
   });
@@ -6224,6 +6276,7 @@ function screenMembers() {
       <div class="li-sub">لتعيين مشرفٍ (عام أو فرع) بفروعه وصلاحياته. أما تسجيل عضوٍ أو إكمال بياناته فمن كشوف الأعضاء أدناه.</div>
       <button class="btn sm" id="addUserBtn" style="margin-top:6px">🛡️ إضافة مسؤول</button></div>
 
+    <div id="orphanBox"></div>
     ${(() => {
       const pend = list.filter(isPendingReg);
       if (!pend.length) return '';
@@ -6337,11 +6390,12 @@ function screenMembers() {
   view().querySelectorAll('[data-regno]').forEach(b => b.addEventListener('click', async () => {
     const uid = b.dataset.regno;
     if (!(await confirm2('رفض طلب التسجيل وحذف الحساب؟ (لا يمسّ بياناته في الشجرة)', { danger: true, okText: 'رفض وحذف' }))) return;
-    const ok = await guard(async () => { const { error } = await sb.from('almfrje_members').delete().eq('user_id', uid); if (error) throw error; });
+    const ok = await guard(async () => { await deleteAccountFully(uid); });
     if (ok) { toast('رُفض الطلب وحُذف الحساب'); await loadAll(); screenMembers(); }
   }));
   bindGo();
   bindMemberRows();
+  loadOrphansInto('orphanBox');
 }
 // صف عضو: اسم فقط (مطويّ)، أو اسم + بطاقة كاملة (مفتوح)
 // اسمٌ موحّد للعرض في كشوف الأعضاء — مقياسٌ ثابت: من الشجرة (٣ مقاطع: هو + أبوه + جدّه)
@@ -6370,12 +6424,19 @@ function memberRow(m) {
     <div class="mitem-head" data-mhead="${m.user_id}">
       <span class="mitem-name" title="${esc(m.full_name || '')}">${esc(memberDisplayName(m))} ${m.user_id === me.user_id ? '<span class="badge">أنت</span>' : ''}</span>
       <span class="mitem-sub">${esc(sub)}</span>
+      ${!m.is_active && m.user_id !== me.user_id ? `<button class="btn sm" data-quickact="${m.user_id}" style="font-weight:800;padding:2px 10px">✅ تفعيل</button>` : ''}
       <span class="mitem-arrow">${open ? '▴' : '▾'}</span>
     </div>
     ${open ? `<div class="mitem-body">${memberCardBody(m)}</div>` : ''}
   </div>`;
 }
 function bindMemberRows() {
+  view().querySelectorAll('[data-quickact]').forEach(b => b.addEventListener('click', async (ev) => {
+    ev.stopPropagation();   // لا تفتح/تطوِ البطاقة
+    b.disabled = true;
+    const ok = await guard(async () => { await updMember(b.dataset.quickact, { is_active: true, perms: {} }); });
+    if (ok) { toast('فُعِّل الحساب ✓'); await loadAll(); screenMembers(); } else b.disabled = false;
+  }));
   view().querySelectorAll('[data-mhead]').forEach(h => h.addEventListener('click', () => {
     const uid = h.dataset.mhead;
     expandedMember = (expandedMember === uid) ? null : uid;
@@ -6436,7 +6497,7 @@ function bindMemberCard(m) {
     const pbox = q(`[data-permbox="${m.user_id}"]`); if (pbox) pbox.style.display = sup ? '' : 'none';
     const hint = q(`[data-rolehint="${m.user_id}"]`); if (hint) hint.textContent = ROLE_HINT[r] || '';
   });
-  const tg = q(`[data-toggle="${m.user_id}"]`); if (tg) tg.addEventListener('click', async () => { const ok = await guard(async () => { await updMember(m.user_id, { is_active: !m.is_active }); }); if (ok) { await loadAll(); screenMembers(); } });
+  const tg = q(`[data-toggle="${m.user_id}"]`); if (tg) tg.addEventListener('click', async () => { const ok = await guard(async () => { await updMember(m.user_id, m.is_active ? { is_active: false } : { is_active: true, perms: (m.perms && m.perms.unverified) ? {} : (m.perms || {}) }); }); if (ok) { await loadAll(); screenMembers(); } });
   const sv = q(`[data-save="${m.user_id}"]`); if (sv) sv.addEventListener('click', async () => {
     if (!isAdmin()) { toast('تعديل الصلاحيات لمدير النظام فقط'); return; }   // حارسٌ إضافي (الشاشة أصلاً للمدير)
     const role = q(`[data-role="${m.user_id}"]`).value;
@@ -6464,7 +6525,7 @@ function bindMemberCard(m) {
   });
   const dl = q(`[data-del="${m.user_id}"]`); if (dl) dl.addEventListener('click', async () => {
     if (!(await confirm2('حذف هذا الحساب؟ (لا يحذف بياناته في الشجرة)'))) return;
-    const ok = await guard(async () => { const { error } = await sb.from('almfrje_members').delete().eq('user_id', m.user_id); if (error) throw error; });
+    const ok = await guard(async () => { await deleteAccountFully(m.user_id); });
     if (ok) { toast('تم الحذف'); await loadAll(); screenMembers(); }
   });
 }
@@ -6506,6 +6567,7 @@ function editUserDataModal(m) {
 }
 
 // نافذة «إضافة مستخدم» — ينشئ الحساب ويحدّد الفروع والصلاحيات
+let _lastCreateRestored = false;
 function addUserModal(initialQuery, memberOnly) {
   if (!isAdmin()) return;
   const roleOpts = ROLES.map(r => `<option value="${r.k}">${r.ar}</option>`).join('');
@@ -6582,8 +6644,9 @@ function addUserModal(initialQuery, memberOnly) {
         });
         const j = await res.json().catch(() => ({}));
         if (!res.ok || !j.ok) throw new Error(j.error || 'تعذّر إنشاء الحساب');
+        _lastCreateRestored = !!j.restored;
       });
-      if (ok) { closeModal(); toast('تم إنشاء الحساب وتفعيله'); await loadAll(); screenMembers(); }
+      if (ok) { closeModal(); toast(_lastCreateRestored ? 'كان لهذا الجوال حساب دخول بلا عضوية — أُعيد ربطه وتفعيله بكلمة المرور الجديدة ✓' : 'تم إنشاء الحساب وتفعيله'); await loadAll(); screenMembers(); }
     });
   });
 }

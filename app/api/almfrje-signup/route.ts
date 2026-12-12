@@ -3,6 +3,7 @@ import { createClient } from '@supabase/supabase-js';
 import { almfrjeEnv } from '@/lib/almfrje-env';
 import { normalizePhone } from '@/lib/almfrje-phone';
 import { verifyRegToken } from '@/lib/almfrje-regtoken';
+import { findAuthUserByEmail } from '@/lib/almfrje-accounts';
 import { memberCanUseApp, pendingMemberRecord, registrationInputError } from '@/lib/almfrje-registration-policy';
 
 export const dynamic = 'force-dynamic';
@@ -153,16 +154,32 @@ export async function POST(request: NextRequest) {
     email: `${phone}@almfrje.app`, password: `${password}@Almfrje`, email_confirm: true,
     user_metadata: { full_name, phone },
   });
+  let newUserId: string;
+  let reused = false;
   if (ce || !created || !created.user) {
     const m = (ce && ce.message) || 'تعذّر إنشاء الحساب';
-    if (/already|exists|registered|duplicate/i.test(m)) return NextResponse.json({ ok: false, error: 'الجوال مسجّل مسبقاً — يمكنك الدخول به مباشرة.' }, { status: 409 });
-    return NextResponse.json({ ok: false, error: m }, { status: 400 });
+    if (!/already|exists|registered|duplicate/i.test(m)) return NextResponse.json({ ok: false, error: m }, { status: 400 });
+    // حساب دخولٍ قديم بلا عضوية (حُذفت عضويته وبقي دخوله): نعيد استخدامه كطلبٍ جديد
+    // بانتظار الإدارة بدل رفضه — وإلا علِق صاحبه على «بانتظار التفعيل» بلا طلبٍ تراه الإدارة.
+    // (لا ازدواج: فحص الجوال/الشخص في almfrje_members أعلاه يضمن أنه بلا عضوية.)
+    const existing = await findAuthUserByEmail(admin, `${phone}@almfrje.app`).catch(() => null);
+    if (!existing) return NextResponse.json({ ok: false, error: 'الجوال مسجّل مسبقاً — يمكنك الدخول به مباشرة.' }, { status: 409 });
+    const { data: em } = await admin.from('almfrje_members').select('user_id').eq('user_id', existing.id).maybeSingle();
+    if (em) return NextResponse.json({ ok: false, error: 'الجوال مسجّل مسبقاً — يمكنك الدخول به مباشرة.' }, { status: 409 });
+    const { error: pe } = await admin.auth.admin.updateUserById(existing.id, {
+      password: `${password}@Almfrje`, email_confirm: true, user_metadata: { full_name, phone },
+    });
+    if (pe) return NextResponse.json({ ok: false, error: pe.message }, { status: 400 });
+    newUserId = existing.id;
+    reused = true;
+  } else {
+    newUserId = created.user.id;
   }
   const { error: ue } = await admin.from('almfrje_members').upsert(pendingMemberRecord({
-    userId: created.user.id, fullName: full_name, phone, personId: pid, phonePublic: publish,
+    userId: newUserId, fullName: full_name, phone, personId: pid, phonePublic: publish,
   }), { onConflict: 'user_id' });
   if (ue) {
-    await admin.auth.admin.deleteUser(created.user.id);
+    if (!reused) await admin.auth.admin.deleteUser(newUserId);
     return NextResponse.json({ ok: false, error: ue.message }, { status: 400 });
   }
 

@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { createClient } from '@supabase/supabase-js';
 import { almfrjeEnv } from '@/lib/almfrje-env';
 import { normalizePhone } from '@/lib/almfrje-phone';
+import { findAuthUserByEmail } from '@/lib/almfrje-accounts';
 
 export const dynamic = 'force-dynamic';
 export const runtime = 'nodejs';
@@ -54,12 +55,28 @@ export async function POST(request: NextRequest) {
   const { data: created, error: ce } = await admin.auth.admin.createUser({
     email, password, email_confirm: true, user_metadata: { full_name, username: username || null, phone },
   });
+  let uid: string;
+  let restored = false;
   if (ce || !created || !created.user) {
     const m = (ce && ce.message) || 'تعذّر إنشاء الحساب';
-    if (/already|exists|registered|duplicate/i.test(m)) return NextResponse.json({ ok: false, error: 'الجوال مسجّل مسبقاً' }, { status: 409 });
-    return NextResponse.json({ ok: false, error: m }, { status: 400 });
+    if (!/already|exists|registered|duplicate/i.test(m)) return NextResponse.json({ ok: false, error: m }, { status: 400 });
+    // الجوال له حساب دخول: إن كان بلا عضوية (يتيماً) نعيد ربطه بكلمة المرور الجديدة بدل الرفض
+    const existing = await findAuthUserByEmail(admin, email).catch(() => null);
+    if (!existing) return NextResponse.json({ ok: false, error: 'الجوال مسجّل مسبقاً' }, { status: 409 });
+    const { data: em } = await admin.from('almfrje_members').select('full_name,is_active').eq('user_id', existing.id).maybeSingle();
+    if (em) {
+      const st = em.is_active ? 'مفعّل' : 'غير مفعّل — فعّله من كشوف الأعضاء';
+      return NextResponse.json({ ok: false, error: `الجوال مسجّل مسبقاً باسم «${em.full_name || '—'}» (${st}). ابحث عنه بالجوال في كشوف الأعضاء.` }, { status: 409 });
+    }
+    const { error: pe } = await admin.auth.admin.updateUserById(existing.id, {
+      password, email_confirm: true, user_metadata: { full_name, username: username || null, phone },
+    });
+    if (pe) return NextResponse.json({ ok: false, error: 'تعذّر تحديث حساب الدخول القائم: ' + pe.message }, { status: 400 });
+    uid = existing.id;
+    restored = true;
+  } else {
+    uid = created.user.id;
   }
-  const uid = created.user.id;
 
   // فعّل صفّ العضو بالدور المطلوب (المُشغّل قد ينشئ الصف؛ نضمن قيمه بـ upsert)
   const { error: ue } = await admin.from('almfrje_members').upsert({
@@ -68,5 +85,5 @@ export async function POST(request: NextRequest) {
   }, { onConflict: 'user_id' });
   if (ue) return NextResponse.json({ ok: false, error: ue.message }, { status: 400 });
 
-  return NextResponse.json({ ok: true, user_id: uid });
+  return NextResponse.json({ ok: true, user_id: uid, restored });
 }
