@@ -6163,6 +6163,24 @@ async function adminApi(body) {
 }
 // حذف الحساب نهائياً (العضوية + حساب الدخول) — حتى لا يبقى دخولٌ يتيم يعلّق صاحبه على «بانتظار التفعيل»
 async function deleteAccountFully(uid) { await adminApi({ action: 'delete_account', user_id: uid }); }
+// تأكيد حذف الحساب على ثلاث مراحل: تحذير ← تأكيد ثانٍ ← كتابة «احذف <الاسم الأول>»
+async function confirmDeleteAccount(name, phone, verb) {
+  const nm = String(name || '').trim() || 'هذا الحساب';
+  const first = nm.split(/\s+/)[0];
+  const act = verb || 'حذف الحساب';
+  if (!(await confirm2(`⚠️ ${act} «${nm}»${phone ? ' (📱 ' + phone + ')' : ''}؟\n\nسيُحذف حساب الدخول وعضويته نهائياً، ولن يستطيع الدخول به. بياناته في الشجرة تبقى كما هي.`, { title: '🗑 ' + act, okText: 'متابعة', danger: true }))) return false;
+  if (!(await confirm2(`هل أنت متأكد تماماً؟\n\nهذه العملية لا يمكن التراجع عنها. إن كان المقصود تفعيله فاضغط «إلغاء» واستخدم زر «✅ تفعيل».`, { title: '⛔ تأكيد ثانٍ', okText: 'نعم، متأكد', danger: true }))) return false;
+  const phrase = 'احذف ' + first;
+  const typed = await uiPrompt(`للتأكيد النهائي اكتب بالضبط:\n\n${phrase}`, { title: '✍️ تأكيد نهائي بالكتابة', placeholder: phrase, okText: 'حذف نهائي', danger: true });
+  if (typed == null) return false;
+  if (normalizeAr(typed) !== normalizeAr(phrase)) { toast('لم يُحذف — النص المكتوب لا يطابق «' + phrase + '»'); return false; }
+  return true;
+}
+// زرّ الحذف في «منطقة خطر» منفصلة بعيدة عن أزرار التفعيل
+function dangerZone(btnHtml) {
+  return `<div style="margin-top:16px;padding-top:10px;border-top:1px dashed var(--danger);display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap">
+    <span style="font-size:.72rem;color:var(--danger);font-weight:700">⚠️ منطقة الخطر</span>${btnHtml}</div>`;
+}
 // حسابات دخول بلا عضوية: أصحابها يرون «بانتظار التفعيل» ولا يظهرون في الكشوف
 let _orphans = null;
 async function loadOrphansInto(boxId) {
@@ -6181,8 +6199,8 @@ async function loadOrphansInto(boxId) {
       <div class="btn-row" style="margin-top:8px">
         <button class="btn sm" data-orpok="${o.user_id}" style="font-weight:800">✅ تفعيل</button>
         ${p ? `<button class="btn sm outline" data-go="#/person/${p.id}">👁 ملفه بالشجرة</button>` : ''}
-        <button class="btn sm danger" data-orpdel="${o.user_id}">🗑 حذف الحساب نهائياً</button>
       </div>
+      ${dangerZone(`<button class="btn sm outline" data-orpdel="${o.user_id}" style="color:var(--danger);border-color:var(--danger)">🗑 حذف الحساب نهائياً</button>`)}
     </div>`; }).join('')}</div>`;
   bindGo();
   box.querySelectorAll('[data-orpok]').forEach(b => b.addEventListener('click', async () => {
@@ -6192,7 +6210,9 @@ async function loadOrphansInto(boxId) {
     if (ok) { toast('فُعِّل الحساب ✓ — يدخل صاحبه الآن مباشرة'); await loadAll(); screenMembers(); } else b.disabled = false;
   }));
   box.querySelectorAll('[data-orpdel]').forEach(b => b.addEventListener('click', async () => {
-    if (!(await confirm2('حذف حساب الدخول نهائياً؟ (لا يمسّ بياناته في الشجرة، ويستطيع التسجيل من جديد بجواله)', { danger: true, okText: 'حذف نهائي' }))) return;
+    const o = _orphans.find(x => x.user_id === b.dataset.orpdel); if (!o) return;
+    const p = o.person_id ? byId.get(Number(o.person_id)) : null;
+    if (!(await confirmDeleteAccount(o.full_name || (p && p.name), o.phone))) return;
     const ok = await guard(async () => { await deleteAccountFully(b.dataset.orpdel); });
     if (ok) { toast('حُذف الحساب'); screenMembers(); }
   }));
@@ -6205,7 +6225,7 @@ function pendRegItemHtml(m) {
     <div class="apr-ph">📱 <b>${esc(m.phone || '—')}</b>${p ? ' • 🌳 ' + esc(lineageShort(p.id, 4)) : ' • <span style="color:var(--danger)">لا ربط بالشجرة</span>'}</div>
     <div class="apr-acts">
       <button class="btn sm" data-aprok="${m.user_id}">✅ موافق على تسجيله</button>
-      <button class="btn sm danger" data-aprno="${m.user_id}">❌ رفض</button>
+      <button class="btn sm outline" data-aprgo="${m.user_id}" style="margin-inline-start:auto">الرفض من صفحة الأعضاء ←</button>
     </div>
   </div>`;
 }
@@ -6243,24 +6263,15 @@ function bindApprovals() {
   };
   list.addEventListener('click', async (e) => {
     const okB = e.target.closest('[data-aprok]');
-    const noB = e.target.closest('[data-aprno]');
-    const no2 = e.target.closest('[data-aprno2]');
-    const cx = e.target.closest('[data-aprcancel]');
+    const goB = e.target.closest('[data-aprgo]');
     if (okB) {
       okB.disabled = true;
       const ok = await guard(async () => { await updMember(okB.dataset.aprok, { is_active: true, perms: {} }); });
       if (ok) { toast('فُعِّل الحساب ✓'); await loadAll(); refresh(); } else okB.disabled = false;
-    } else if (noB) {
-      // تأكيدٌ مضمّن داخل الصفّ (بلا نافذةٍ أخرى تُزيح هذه)
-      const acts = noB.closest('.apr-item').querySelector('.apr-acts'); const uid = noB.dataset.aprno;
-      acts.innerHTML = `<span style="font-size:.82rem;color:var(--danger);align-self:center;font-weight:700">تأكيد الرفض؟</span>
-        <button class="btn sm danger" data-aprno2="${uid}">نعم، ارفض</button>
-        <button class="btn sm outline" data-aprcancel="${uid}">تراجع</button>`;
-    } else if (no2) {
-      no2.disabled = true;
-      const ok = await guard(async () => { await deleteAccountFully(no2.dataset.aprno2); });
-      if (ok) { toast('رُفض الطلب'); await loadAll(); refresh(); } else no2.disabled = false;
-    } else if (cx) { refresh(); }
+    } else if (goB) {
+      // الرفض يحذف الحساب نهائياً — يتمّ من صفحة الأعضاء بتأكيدٍ ثلاثي (لا من هذه النافذة السريعة)
+      closeModal(); memTab = 'all'; setHash('#/members');
+    }
   });
 }
 
@@ -6291,8 +6302,8 @@ function screenMembers() {
           <div class="btn-row" style="margin-top:8px">
             ${p ? `<button class="btn sm outline" data-go="#/person/${p.id}">👁 ملفه بالشجرة</button>` : ''}
             <button class="btn sm" data-regok="${m.user_id}">✅ تحقّقت — تفعيل</button>
-            <button class="btn sm danger" data-regno="${m.user_id}">❌ رفض وحذف</button>
           </div>
+          ${dangerZone(`<button class="btn sm outline" data-regno="${m.user_id}" style="color:var(--danger);border-color:var(--danger)">❌ رفض وحذف الحساب</button>`)}
         </div>`; }).join('')}</div>`;
     })()}
     ${(() => {
@@ -6389,7 +6400,8 @@ function screenMembers() {
   }));
   view().querySelectorAll('[data-regno]').forEach(b => b.addEventListener('click', async () => {
     const uid = b.dataset.regno;
-    if (!(await confirm2('رفض طلب التسجيل وحذف الحساب؟ (لا يمسّ بياناته في الشجرة)', { danger: true, okText: 'رفض وحذف' }))) return;
+    const mm = C.members.find(x => x.user_id === uid);
+    if (!(await confirmDeleteAccount(mm && memberDisplayName(mm), mm && mm.phone, 'رفض الطلب وحذف الحساب'))) return;
     const ok = await guard(async () => { await deleteAccountFully(uid); });
     if (ok) { toast('رُفض الطلب وحُذف الحساب'); await loadAll(); screenMembers(); }
   }));
@@ -6483,8 +6495,8 @@ function memberCardBody(m) {
       <button class="btn sm outline" data-edit="${m.user_id}">✎ تعديل البيانات</button>
       <button class="btn sm ${m.is_active ? 'danger' : ''}" data-toggle="${m.user_id}" ${m.user_id === me.user_id ? 'disabled' : ''}>${m.is_active ? 'إيقاف' : 'تفعيل'}</button>
       <button class="btn sm" data-save="${m.user_id}">حفظ الدور</button>
-      ${m.user_id !== me.user_id ? `<button class="btn sm outline" data-del="${m.user_id}">حذف الحساب</button>` : ''}
-    </div>`;
+    </div>
+    ${m.user_id !== me.user_id ? dangerZone(`<button class="btn sm outline" data-del="${m.user_id}" style="color:var(--danger);border-color:var(--danger)">🗑 حذف الحساب نهائياً</button>`) : ''}`;
 }
 function bindMemberCard(m) {
   const q = (s) => view().querySelector(s);
@@ -6524,7 +6536,7 @@ function bindMemberCard(m) {
     if (ok) { toast('تم الحفظ'); await loadAll(); screenMembers(); }
   });
   const dl = q(`[data-del="${m.user_id}"]`); if (dl) dl.addEventListener('click', async () => {
-    if (!(await confirm2('حذف هذا الحساب؟ (لا يحذف بياناته في الشجرة)'))) return;
+    if (!(await confirmDeleteAccount(memberDisplayName(m), m.phone))) return;
     const ok = await guard(async () => { await deleteAccountFully(m.user_id); });
     if (ok) { toast('تم الحذف'); await loadAll(); screenMembers(); }
   });
