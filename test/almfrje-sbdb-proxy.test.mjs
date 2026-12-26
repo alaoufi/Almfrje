@@ -10,4 +10,7 @@ test('sbdb proxy is a real server route (Workers cannot proxy via rewrite)', asy
   assert.match(route, /export const GET = proxy/);
   assert.match(route, /export const POST = proxy/);
   assert.match(route, /no-store/);
+  // لا rewrite لـ/sbdb: يسبق المسار الديناميكي فيسرق الطلب ويرجع 530 على Workers
+  const config = await readFile(new URL('../next.config.mjs', import.meta.url), 'utf8');
+  assert.doesNotMatch(config, /\{\s*source:\s*'\/sbdb[^}]*destination:/);
 });

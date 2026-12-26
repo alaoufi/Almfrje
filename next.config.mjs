@@ -1,6 +1,3 @@
-// قاعدة بيانات المفرجي — يستخدمها وسيط ‎/sbdb‎ أدناه (لشبكاتٍ تحجب نطاق Supabase مباشرة)
-const ALMFRJE_DB = process.env.ALMFRJE_SUPABASE_URL || process.env.NEXT_PUBLIC_SUPABASE_URL || 'https://noupszhgfyqhfotokabj.supabase.co';
-
 /** @type {import('next').NextConfig} */
 const nextConfig = {
   reactStrictMode: true,
@@ -15,10 +12,10 @@ const nextConfig = {
   },
   async rewrites() {
     return [
-      // وسيط قاعدة بيانات المفرجي: بعض الشبكات (خصوصاً على أجهزة الكمبيوتر) تحجب نطاق
-      // Supabase مباشرةً فتظهر شاشة الدخول الخاطئة ويفشل كل شيء. هذا المسار يمرّر
-      // REST/Auth عبر نطاق الموقع نفسه، ويتحوّل إليه المتصفّح تلقائياً عند الحجب.
-      { source: '/sbdb/:path*', destination: `${ALMFRJE_DB}/:path*` },
+      // وسيط قاعدة بيانات المفارجة /sbdb مسار خادمي حقيقي في
+      // app/sbdb/[...path]/route.ts — لا تضف rewrite له هنا: rewrites تُفحص
+      // قبل المسارات الديناميكية فتسرق الطلب، وrewrite لوجهة خارجية على
+      // Cloudflare Workers يرجع 530 (Origin DNS error) بدل تمريره.
       // المساران /almfrje و/almfrji يبقيان عاملَين كـ alias لنفس التطبيق (توافق قديم).
       // الجذر يُعالَج في app/route.ts بدلاً من rewrite: ذلك يعمل على Cloudflare Workers
       // أيضاً، حيث لا يُطبَّق rewrite إلى ملف ثابت على الجذر بصورة موثوقة.
